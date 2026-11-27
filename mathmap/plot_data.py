@@ -667,7 +667,7 @@ def _config(is_3d: bool) -> dict:
         "responsive": True,
         "displaylogo": False,
         "displayModeBar": True,
-        "scrollZoom": True,
+        "scrollZoom": bool(is_3d),
         "doubleClick": "reset",
         "modeBarButtonsToRemove": remove,
     }

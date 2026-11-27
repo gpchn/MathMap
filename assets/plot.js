@@ -10,16 +10,10 @@ window.MathMapPlot = (() => {
   let interacting = false;
 
   let wheelTimer = 0;
+  let wheelZoom = null;
+  let wheelZoomTimer = 0;
   gd.addEventListener('mousedown', () => { interacting = true; });
-  gd.addEventListener(
-    'wheel',
-    () => {
-      interacting = true;
-      clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(() => { interacting = false; }, 400);
-    },
-    { passive: true }
-  );
+  gd.addEventListener('wheel', onWheelZoom, { passive: false });
   window.addEventListener('mouseup', () => { interacting = false; });
   window.addEventListener('blur', () => { interacting = false; });
 
@@ -135,6 +129,75 @@ window.MathMapPlot = (() => {
         if (bridge && bridge.exportReady) bridge.exportReady('thumb', url);
       })
       .catch(reportError);
+  }
+
+  function onWheelZoom(event) {
+    if (!current) return;
+    const full = gd._fullLayout;
+    if (!full) return;
+    if (full.scene) {
+      // 3D 用 Plotly 自带的滚轮缩放，只标记交互状态
+      interacting = true;
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => { interacting = false; }, 400);
+      return;
+    }
+    const xa = full.xaxis;
+    const ya = full.yaxis;
+    const size = full._size;
+    if (!xa || !ya || !size) return;
+    event.preventDefault();
+
+    const rect = gd.getBoundingClientRect();
+    const px = Math.min(
+      Math.max(event.clientX - rect.left - size.l, 0),
+      size.w
+    );
+    const py = Math.min(
+      Math.max(event.clientY - rect.top - size.t, 0),
+      size.h
+    );
+    const [x0, x1] = xa.range;
+    const [y0, y1] = ya.range;
+    const cx = x0 + (px / size.w) * (x1 - x0);
+    const cy = y1 - (py / size.h) * (y1 - y0);
+    const dy = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+    const step = Math.min(Math.max(Math.exp(dy * 0.0012), 0.7), 1.4);
+
+    if (!wheelZoom) wheelZoom = { cx, cy, factor: 1 };
+    wheelZoom.cx = cx;
+    wheelZoom.cy = cy;
+    wheelZoom.factor *= step;
+
+    interacting = true;
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { interacting = false; }, 400);
+
+    if (!wheelZoomTimer) {
+      wheelZoomTimer = setTimeout(flushWheelZoom, 60);
+    }
+  }
+
+  function flushWheelZoom() {
+    wheelZoomTimer = 0;
+    const zoom = wheelZoom;
+    wheelZoom = null;
+    if (!zoom || !current) return;
+    const full = gd._fullLayout;
+    if (!full || !full.xaxis || !full.yaxis) return;
+    const factor = Math.min(Math.max(zoom.factor, 0.25), 4);
+    const [x0, x1] = full.xaxis.range;
+    const [y0, y1] = full.yaxis.range;
+    Plotly.relayout(gd, {
+      'xaxis.range': [
+        zoom.cx + (x0 - zoom.cx) * factor,
+        zoom.cx + (x1 - zoom.cx) * factor
+      ],
+      'yaxis.range': [
+        zoom.cy + (y0 - zoom.cy) * factor,
+        zoom.cy + (y1 - zoom.cy) * factor
+      ]
+    }).catch(reportError);
   }
 
   function resize() {
