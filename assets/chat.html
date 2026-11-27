@@ -41,7 +41,7 @@ body {
 #messages {
   max-width: 920px;
   margin: 0 auto;
-  padding: 22px 26px 80px;
+  padding: 22px 26px 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -307,7 +307,7 @@ body {
 }
 .example:hover { border-color: var(--accent); transform: translateY(-1px); }
 @media (max-width: 700px) {
-  #messages { padding: 18px 16px 70px; }
+  #messages { padding: 18px 16px 12px; }
   .examples { grid-template-columns: 1fr; }
   .tool-card, .error-card { margin-left: 0; }
 }
@@ -353,6 +353,8 @@ window.MathMap = (() => {
   const toolMap = new Map();
   const figureMap = new Map();
   let thinkingEl = null;
+  let autoStick = true;
+  let lastAutoScroll = 0;
   let counter = 0;
 
   marked.setOptions({ gfm: true, breaks: true });
@@ -462,10 +464,16 @@ window.MathMap = (() => {
     return scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 90;
   }
 
+  scrollEl.addEventListener('scroll', () => {
+    if (Date.now() - lastAutoScroll < 120) return;
+    autoStick = nearBottom();
+  });
+
   function scrollToBottom(force) {
-    if (force || nearBottom()) {
-      scrollEl.scrollTop = scrollEl.scrollHeight;
-    }
+    if (force) autoStick = true;
+    if (!autoStick) return;
+    lastAutoScroll = Date.now();
+    scrollEl.scrollTop = scrollEl.scrollHeight;
   }
 
   function updateEmpty() {
@@ -552,10 +560,9 @@ window.MathMap = (() => {
       makeAssistant(id, content || '', streaming !== false);
       item = assistantMap.get(id);
     }
-    const stick = nearBottom();
     setContent(item.body, content || '');
     item.wrap.classList.toggle('streaming', streaming !== false);
-    if (stick) scrollToBottom(true);
+    scrollToBottom(false);
   }
 
   function finishAssistant(id, content) {
@@ -624,17 +631,17 @@ window.MathMap = (() => {
       makeTool(id, 'tool', '');
       item = toolMap.get(id);
     }
-    const stick = nearBottom();
     item.card.classList.remove('running', 'ok', 'error');
     item.card.classList.add(ok ? 'ok' : 'error');
     item.status.textContent = ok ? '完成' : '出错';
     if (ok) {
       item.resultBody.innerHTML = renderMarkdown(summary || '完成');
       renderMath(item.resultBody);
+      guardImages(item.resultBody);
     } else {
       item.resultBody.textContent = summary || '工具执行失败';
     }
-    if (stick) scrollToBottom(true);
+    scrollToBottom(false);
   }
 
   function makeFigure(entry) {
@@ -730,6 +737,7 @@ window.MathMap = (() => {
     toolMap.clear();
     figureMap.clear();
     thinkingEl = null;
+    autoStick = true;
     (entries || []).forEach((entry) => {
       if (!entry || typeof entry !== 'object') return;
       if (entry.type === 'user') {
@@ -757,6 +765,7 @@ window.MathMap = (() => {
     toolMap.clear();
     figureMap.clear();
     thinkingEl = null;
+    autoStick = true;
     updateEmpty();
     scrollEl.scrollTop = 0;
   }
