@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
     QInputDialog,
     QLabel,
     QMenu,
@@ -65,35 +67,52 @@ class PlotWorkspace(QWidget):
         widget.setObjectName("plotEmpty")
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(28, 28, 28, 28)
-        layout.setSpacing(8)
+        layout.setSpacing(0)
         layout.addStretch(1)
+
+        card = QFrame()
+        card.setObjectName("emptyCard")
+        card.setMaximumWidth(480)
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(34, 30, 34, 30)
+        card_layout.setSpacing(10)
+        card_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+
+        logo = QLabel("∑")
+        logo.setObjectName("emptyLogo")
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setFixedSize(56, 56)
+
         title = QLabel("绘图工作区")
         title.setObjectName("emptyTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint = QLabel(
-            "让左侧的 Agent 画图，或手动新建图表。\n"
-            "每个标签页是一套独立图层，支持 2D 函数、参数曲线、极坐标、隐函数、数据和 3D 曲面。"
-        )
+
+        hint = QLabel("让左侧 Agent 画图，或直接新建图表。")
         hint.setObjectName("emptyHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setWordWrap(True)
+
         buttons = QWidget()
-        button_layout = QVBoxLayout(buttons)
+        button_layout = QHBoxLayout(buttons)
         button_layout.setContentsMargins(0, 10, 0, 0)
-        button_layout.setSpacing(8)
+        button_layout.setSpacing(10)
         button_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         new2d = QPushButton("新建 2D 图表")
         new2d.setObjectName("primaryButton")
-        new2d.setFixedWidth(180)
+        new2d.setFixedWidth(150)
         new2d.clicked.connect(lambda: self.new_tab(dimension="2d"))
         new3d = QPushButton("新建 3D 曲面")
-        new3d.setFixedWidth(180)
+        new3d.setFixedWidth(150)
         new3d.clicked.connect(lambda: self.new_tab(dimension="3d"))
         button_layout.addWidget(new2d)
         button_layout.addWidget(new3d)
-        layout.addWidget(title)
-        layout.addWidget(hint)
-        layout.addWidget(buttons)
+
+        card_layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        card_layout.addSpacing(6)
+        card_layout.addWidget(title)
+        card_layout.addWidget(hint)
+        card_layout.addWidget(buttons)
+        layout.addWidget(card, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(1)
         return widget
 

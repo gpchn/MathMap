@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -64,7 +65,6 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config = AppConfig.load()
         self.prefs = Preferences.load()
-        self.theme = "dark" if self.prefs.theme == "dark" else "light"
         self.session: Session | None = None
         self.runner: AgentRunner | None = None
         self._closing = False
@@ -114,15 +114,14 @@ class MainWindow(QMainWindow):
 
         title = QLabel("∑ MathMap")
         title.setObjectName("appTitle")
-        subtitle = QLabel("数学 AI 助手")
-        subtitle.setObjectName("appSubtitle")
         bar.addWidget(title)
-        bar.addWidget(subtitle)
-        bar.addSpacing(16)
+        bar.addSpacing(14)
 
-        session_label = QLabel("会话")
-        session_label.setObjectName("mutedLabel")
-        bar.addWidget(session_label)
+        separator = QFrame()
+        separator.setObjectName("vSep")
+        separator.setFixedSize(1, 22)
+        bar.addWidget(separator)
+        bar.addSpacing(10)
 
         self.session_combo = QComboBox()
         self.session_combo.setObjectName("sessionCombo")
@@ -132,21 +131,21 @@ class MainWindow(QMainWindow):
         bar.addWidget(self.session_combo)
 
         self.new_session_button = QPushButton("新建")
+        self.new_session_button.setObjectName("ghostButton")
         self.new_session_button.setToolTip("新建会话（Ctrl+N）")
         self.rename_session_button = QPushButton("重命名")
+        self.rename_session_button.setObjectName("ghostButton")
         self.delete_session_button = QPushButton("删除")
-        self.delete_session_button.setObjectName("dangerButton")
+        self.delete_session_button.setObjectName("dangerGhostButton")
         bar.addWidget(self.new_session_button)
         bar.addWidget(self.rename_session_button)
         bar.addWidget(self.delete_session_button)
 
         bar.addStretch(1)
 
-        self.theme_button = QPushButton()
-        self.theme_button.setToolTip("切换浅色 / 深色主题")
-        self.settings_button = QPushButton("设置")
+        self.settings_button = QPushButton("⚙ 设置")
+        self.settings_button.setObjectName("ghostButton")
         self.settings_button.setToolTip("API 配置（Ctrl+,）")
-        bar.addWidget(self.theme_button)
         bar.addWidget(self.settings_button)
         root.addWidget(toolbar)
 
@@ -167,7 +166,7 @@ class MainWindow(QMainWindow):
         input_panel = QWidget()
         input_panel.setObjectName("inputPanel")
         input_layout = QVBoxLayout(input_panel)
-        input_layout.setContentsMargins(12, 9, 12, 9)
+        input_layout.setContentsMargins(12, 8, 12, 8)
         input_layout.setSpacing(6)
 
         self.input = SendTextEdit()
@@ -175,14 +174,13 @@ class MainWindow(QMainWindow):
         self.input.setPlaceholderText(
             "输入数学问题，例如：解方程 x^2 - 5*x + 6 = 0，并画出对应抛物线"
         )
-        self.input.setFixedHeight(86)
+        self.input.setToolTip("Enter 发送，Shift+Enter 换行")
+        self.input.setFixedHeight(84)
         input_layout.addWidget(self.input)
 
         bottom_row = QHBoxLayout()
         bottom_row.setSpacing(8)
-        hint = QLabel("Enter 发送 · Shift+Enter 换行 · 计算由工具完成")
-        hint.setObjectName("inputHint")
-        bottom_row.addWidget(hint, 1)
+        bottom_row.addStretch(1)
         self.stop_button = QPushButton("停止")
         self.stop_button.setObjectName("dangerButton")
         self.stop_button.setFixedWidth(82)
@@ -234,7 +232,6 @@ class MainWindow(QMainWindow):
         self.new_session_button.clicked.connect(self._new_session)
         self.rename_session_button.clicked.connect(self._rename_session)
         self.delete_session_button.clicked.connect(self._delete_session)
-        self.theme_button.clicked.connect(self._toggle_theme)
         self.settings_button.clicked.connect(self._open_settings)
         self.workspace.changed.connect(self._schedule_save)
         self.workspace.current_changed.connect(self._on_current_plot_changed)
@@ -247,15 +244,7 @@ class MainWindow(QMainWindow):
     def _apply_theme(self) -> None:
         app = QApplication.instance()
         if isinstance(app, QApplication):
-            apply_theme(app, self.theme)
-        self.chat.set_theme(self.theme)
-        self.theme_button.setText("☀ 浅色" if self.theme == "dark" else "☾ 深色")
-
-    def _toggle_theme(self) -> None:
-        self.theme = "light" if self.theme == "dark" else "dark"
-        self.prefs.theme = self.theme
-        self._apply_theme()
-        self.prefs.save()
+            apply_theme(app)
 
     # --------------------------------------------------------------- sessions
     def _load_initial_session(self) -> None:
@@ -651,7 +640,6 @@ class MainWindow(QMainWindow):
             self._persist_session_now()
         except Exception:
             traceback.print_exc()
-        self.prefs.theme = self.theme
         try:
             self.prefs.geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
             self.prefs.splitter = self.splitter.sizes()

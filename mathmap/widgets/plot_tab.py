@@ -83,7 +83,7 @@ class PlotTab(QWidget):
         header = QWidget()
         header.setObjectName("plotHeader")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(10, 7, 10, 7)
+        header_layout.setContentsMargins(12, 6, 12, 6)
         header_layout.setSpacing(8)
 
         self.title_edit = QLineEdit(self.spec.title)
@@ -96,12 +96,15 @@ class PlotTab(QWidget):
         self.dimension_label.setObjectName("dimensionBadge")
 
         self.export_png_button = QPushButton("PNG")
+        self.export_png_button.setObjectName("ghostButton")
         self.export_png_button.setToolTip("导出 PNG 图片")
         self.export_png_button.clicked.connect(lambda: self.export_image("png"))
         self.export_svg_button = QPushButton("SVG")
-        self.export_svg_button.setToolTip("导出 SVG 矢量图")
+        self.export_svg_button.setObjectName("ghostButton")
+        self.export_svg_button.setToolTip("导出 SVG 矢量图（仅 2D）")
         self.export_svg_button.clicked.connect(lambda: self.export_image("svg"))
         self.reset_button = QPushButton("重置视图")
+        self.reset_button.setObjectName("ghostButton")
         self.reset_button.clicked.connect(self.reset_view)
 
         self.grid_check = QCheckBox("网格")
@@ -114,11 +117,19 @@ class PlotTab(QWidget):
         self.aspect_check.setChecked(self.spec.aspect == "equal")
         self.aspect_check.toggled.connect(self._on_view_option)
 
+        view_options = QWidget()
+        view_options.setObjectName("viewOptions")
+        view_options.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        view_options_layout = QHBoxLayout(view_options)
+        view_options_layout.setContentsMargins(9, 2, 9, 2)
+        view_options_layout.setSpacing(10)
+        view_options_layout.addWidget(self.grid_check)
+        view_options_layout.addWidget(self.legend_check)
+        view_options_layout.addWidget(self.aspect_check)
+
         header_layout.addWidget(self.title_edit, 1)
         header_layout.addWidget(self.dimension_label)
-        header_layout.addWidget(self.grid_check)
-        header_layout.addWidget(self.legend_check)
-        header_layout.addWidget(self.aspect_check)
+        header_layout.addWidget(view_options)
         header_layout.addWidget(self.reset_button)
         header_layout.addWidget(self.export_png_button)
         header_layout.addWidget(self.export_svg_button)
@@ -137,10 +148,13 @@ class PlotTab(QWidget):
         layer_layout.setSpacing(6)
 
         layer_header = QHBoxLayout()
+        layer_header.setSpacing(6)
         layer_title = QLabel("图层")
         layer_title.setObjectName("panelTitle")
         self.layer_count_label = QLabel("0")
-        self.layer_count_label.setObjectName("mutedLabel")
+        self.layer_count_label.setObjectName("countBadge")
+        self.layer_count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layer_count_label.setFixedHeight(18)
         layer_header.addWidget(layer_title)
         layer_header.addStretch(1)
         layer_header.addWidget(self.layer_count_label)
@@ -195,14 +209,15 @@ class PlotTab(QWidget):
         body.setStretchFactor(1, 1)
         root.addWidget(body, 1)
 
-        footer = QWidget()
-        footer.setObjectName("plotFooter")
-        footer_layout = QHBoxLayout(footer)
-        footer_layout.setContentsMargins(10, 3, 10, 3)
+        self.footer = QWidget()
+        self.footer.setObjectName("plotFooter")
+        footer_layout = QHBoxLayout(self.footer)
+        footer_layout.setContentsMargins(12, 3, 12, 3)
         self.status_label = QLabel("")
         self.status_label.setObjectName("plotStatus")
         footer_layout.addWidget(self.status_label, 1)
-        root.addWidget(footer)
+        self.footer.hide()
+        root.addWidget(self.footer)
 
         self._rebuild_add_menu()
         self.set_spec(self.spec, emit_changed=False)
@@ -358,13 +373,10 @@ class PlotTab(QWidget):
             return
         self._needs_render = False
         errors = self.plot_widget.set_spec(self.spec)
-        count = len(self.spec.layers)
         if errors:
             self._set_status("⚠ " + "；".join(errors[:2]), True)
         else:
-            self._set_status(
-                f"{count} 个图层 · {'3D' if self.spec.dimension == '3d' else '2D'}"
-            )
+            self._set_status("")
 
     def refresh_canvas(self) -> None:
         if self._needs_render:
@@ -379,6 +391,7 @@ class PlotTab(QWidget):
     def _set_status(self, text: str, error: bool = False) -> None:
         self.status_label.setText(text)
         self.status_label.setProperty("hasError", bool(error))
+        self.footer.setVisible(bool(text.strip()))
         style = self.status_label.style()
         style.unpolish(self.status_label)
         style.polish(self.status_label)

@@ -43,31 +43,6 @@ LIGHT = {
     "tooltipText": "#f9fafb",
 }
 
-DARK = {
-    "bg": "#0b1220",
-    "panel": "#111c2e",
-    "panel2": "#0f1829",
-    "text": "#e5e7eb",
-    "muted": "#94a3b8",
-    "border": "#26344a",
-    "borderStrong": "#334155",
-    "accent": "#3b82f6",
-    "accentHover": "#2563eb",
-    "accentSoft": "#172554",
-    "accentText": "#bfdbfe",
-    "danger": "#f87171",
-    "dangerSoft": "#2a1215",
-    "dangerBorder": "#7f1d1d",
-    "success": "#4ade80",
-    "inputBg": "#0f1829",
-    "hover": "#1e293b",
-    "pressed": "#26344a",
-    "selection": "#2563eb",
-    "selectionText": "#ffffff",
-    "tooltipBg": "#1e293b",
-    "tooltipText": "#e5e7eb",
-}
-
 STYLESHEET = Template(
     """
 QWidget {
@@ -82,10 +57,39 @@ QWidget#mainToolbar {
     background: $panel;
     border-bottom: 1px solid $border;
 }
-QLabel#appTitle { font-size: 19px; font-weight: 700; color: $accent; }
-QLabel#appSubtitle { color: $muted; font-size: 11px; }
-QLabel#mutedLabel { color: $muted; }
+QLabel#appTitle { font-size: 20px; font-weight: 700; color: $accent; letter-spacing: .2px; }
+QLabel#mutedLabel { color: $muted; font-size: 11px; }
 QLabel#panelTitle { font-weight: 600; }
+QFrame#vSep { background: $border; min-width: 1px; max-width: 1px; }
+QLabel#countBadge {
+    background: $panel2;
+    border: 1px solid $border;
+    border-radius: 9px;
+    color: $muted;
+    font-size: 11px;
+    min-width: 18px;
+    padding: 0 4px;
+}
+QLabel#emptyLogo {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $accent, stop:1 #7c3aed);
+    color: #ffffff;
+    border-radius: 16px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 30px;
+    font-weight: 700;
+}
+QFrame#emptyCard {
+    background: $panel;
+    border: 1px solid $border;
+    border-radius: 16px;
+}
+QWidget#viewOptions {
+    background: $panel2;
+    border: 1px solid $border;
+    border-radius: 8px;
+}
+QWidget#viewOptions QCheckBox { spacing: 6px; color: $muted; font-size: 12px; }
+QWidget#viewOptions QCheckBox:checked { color: $text; font-weight: 600; }
 QLabel#dialogTitle { font-size: 16px; font-weight: 700; }
 QLabel#dialogHint { color: $muted; }
 QLabel#warningLabel {
@@ -105,7 +109,7 @@ QLabel#dimensionBadge {
 }
 QLabel#testResult[ok="true"] { color: $success; }
 QLabel#testResult[ok="false"] { color: $danger; }
-QLabel#plotStatus, QLabel#editorStatus, QLabel#inputHint { color: $muted; font-size: 11px; }
+QLabel#plotStatus { color: $muted; font-size: 11px; }
 QLabel#plotStatus[hasError="true"] { color: $danger; }
 QLabel#emptyTitle { font-size: 20px; font-weight: 600; color: $text; }
 QLabel#emptyHint { color: $muted; }
@@ -117,10 +121,22 @@ QPushButton {
     border-radius: 7px;
     padding: 5px 12px;
     min-height: 18px;
+    font-weight: 500;
 }
-QPushButton:hover { background: $hover; }
+QPushButton:hover { background: $hover; border-color: $borderStrong; }
 QPushButton:pressed { background: $pressed; }
+QPushButton:focus { border-color: $accent; }
 QPushButton:disabled { color: $muted; background: $panel2; border-color: $border; }
+QPushButton#ghostButton {
+    background: transparent;
+    border: 1px solid transparent;
+    color: $muted;
+    padding: 4px 9px;
+    font-weight: 500;
+}
+QPushButton#ghostButton:hover { background: $hover; color: $text; border-color: $border; }
+QPushButton#ghostButton:pressed { background: $pressed; }
+QPushButton#ghostButton:disabled { color: $muted; background: transparent; border-color: transparent; }
 QPushButton#primaryButton {
     background: $accent;
     color: #ffffff;
@@ -131,6 +147,13 @@ QPushButton#primaryButton:hover { background: $accentHover; border-color: $accen
 QPushButton#primaryButton:disabled { background: $borderStrong; border-color: $borderStrong; color: $muted; }
 QPushButton#dangerButton { color: $danger; }
 QPushButton#dangerButton:hover { background: $dangerSoft; border-color: $dangerBorder; }
+QPushButton#dangerGhostButton {
+    background: transparent;
+    border: 1px solid transparent;
+    color: $muted;
+    padding: 4px 9px;
+}
+QPushButton#dangerGhostButton:hover { background: $dangerSoft; color: $danger; border-color: $dangerBorder; }
 
 QToolButton {
     background: transparent;
@@ -208,22 +231,23 @@ QTabWidget#plotTabs::pane {
     top: -1px;
 }
 QTabWidget#plotTabs QTabBar::tab {
-    background: $panel2;
+    background: transparent;
     color: $muted;
-    border: 1px solid $border;
+    border: 1px solid transparent;
     border-bottom: none;
-    border-top-left-radius: 7px;
-    border-top-right-radius: 7px;
-    padding: 6px 8px 6px 12px;
-    margin-right: 3px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    padding: 7px 8px 7px 13px;
+    margin-right: 2px;
     min-width: 90px;
 }
 QTabWidget#plotTabs QTabBar::tab:selected {
     background: $panel;
-    color: $accent;
+    color: $text;
+    border-color: $border;
     font-weight: 600;
 }
-QTabWidget#plotTabs QTabBar::tab:hover { color: $text; }
+QTabWidget#plotTabs QTabBar::tab:hover { color: $text; background: $hover; }
 
 QListWidget#layerList {
     background: $panel;
@@ -232,8 +256,8 @@ QListWidget#layerList {
     padding: 3px;
     outline: 0;
 }
-QListWidget#layerList::item { padding: 5px 6px; border-radius: 6px; color: $text; }
-QListWidget#layerList::item:selected { background: $accentSoft; color: $accentText; }
+QListWidget#layerList::item { padding: 6px 7px; margin: 1px 2px; border-radius: 6px; color: $text; }
+QListWidget#layerList::item:selected { background: $accentSoft; color: $accentText; font-weight: 600; }
 QListWidget#layerList::item:hover { background: $hover; }
 
 QWidget#layerPanel { background: $panel; border-right: 1px solid $border; }
@@ -258,8 +282,9 @@ QMenu::item { padding: 6px 24px 6px 12px; border-radius: 5px; }
 QMenu::item:selected { background: $accentSoft; color: $accentText; }
 QMenu::separator { height: 1px; background: $border; margin: 4px 8px; }
 
-QStatusBar { background: $panel; border-top: 1px solid $border; color: $muted; }
+QStatusBar { background: $panel; border-top: 1px solid $border; color: $muted; font-size: 11px; }
 QStatusBar::item { border: 0; }
+QStatusBar QLabel { color: $muted; }
 
 QToolTip {
     background: $tooltipBg;
@@ -282,7 +307,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: t
 )
 
 
-def _make_palette(colors: dict[str, str], dark: bool) -> QPalette:
+def _make_palette(colors: dict[str, str]) -> QPalette:
     palette = QPalette()
     palette.setColor(QPalette.ColorRole.Window, QColor(colors["bg"]))
     palette.setColor(QPalette.ColorRole.WindowText, QColor(colors["text"]))
@@ -299,19 +324,20 @@ def _make_palette(colors: dict[str, str], dark: bool) -> QPalette:
     palette.setColor(QPalette.ColorRole.Link, QColor(colors["accent"]))
     palette.setColor(QPalette.ColorRole.Mid, QColor(colors["border"]))
     palette.setColor(QPalette.ColorRole.Dark, QColor(colors["borderStrong"]))
-    if dark:
-        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#64748b"))
-        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#64748b"))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#94a3b8")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#94a3b8")
+    )
     return palette
 
 
-def apply_theme(app: QApplication, theme: str) -> str:
-    theme = "dark" if theme == "dark" else "light"
-    colors = DARK if theme == "dark" else LIGHT
+def apply_theme(app: QApplication) -> None:
+    """应用统一的浅色主题（画布与界面共用）。"""
     app.setStyle("Fusion")
-    app.setPalette(_make_palette(colors, theme == "dark"))
-    app.setStyleSheet(STYLESHEET.substitute(colors))
-    return theme
+    app.setPalette(_make_palette(LIGHT))
+    app.setStyleSheet(STYLESHEET.substitute(LIGHT))
 
 
 def make_icon() -> QIcon:

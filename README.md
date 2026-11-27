@@ -2,7 +2,7 @@
 
 MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问，Agent 调用符号计算、数值计算、线性代数、统计和绘图工具，右侧实时显示可交互的 2D / 3D 图像。
 
-- 界面：PySide6 桌面应用，聊天区 + 多标签绘图工作区，浅色 / 深色主题
+- 界面：PySide6 桌面应用，聊天区 + 多标签绘图工作区，统一浅色主题
 - 模型：智谱 BigModel `GLM-4-Flash-250414`（OpenAI 兼容接口，原生 function calling）
 - 渲染：QWebEngine + KaTeX + marked + DOMPurify，支持 Markdown、行内 / 独立公式
 - 绘图：QWebEngine + Plotly 画布，支持缩放、平移、3D 旋转、PNG / SVG 导出
@@ -30,7 +30,7 @@ MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问�
 - 画布只读：不能拖动或修改图元，只支持缩放、平移、3D 旋转等查看操作
 - 隐函数支持 `x^2 + y^2 = 1` 或 `x^2 + y^2 - 1` 写法，由 contourpy 提取等值线
 - Agent 可以新建图表，也可以用 `mode="append"` 向当前图表追加图层
-- 导出 PNG（2 倍分辨率）或 SVG（仅 2D）；画布始终为浅色，保证打印效果
+- 导出 PNG（2 倍分辨率）或 SVG（仅 2D）；界面与画布统一浅色，保证打印效果
 
 ### Python 沙箱
 

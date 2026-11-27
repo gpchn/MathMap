@@ -94,7 +94,6 @@ class AppConfig:
 
 @dataclass
 class Preferences:
-    theme: str = "light"
     last_session: str = ""
     geometry: str = ""
     splitter: list[int] = field(default_factory=list)
@@ -106,7 +105,6 @@ class Preferences:
             if not isinstance(raw, dict):
                 return cls()
             return cls(
-                theme="dark" if raw.get("theme") == "dark" else "light",
                 last_session=str(raw.get("last_session") or ""),
                 geometry=str(raw.get("geometry") or ""),
                 splitter=[int(x) for x in raw.get("splitter") or [] if isinstance(x, (int, float))],
@@ -119,7 +117,6 @@ class Preferences:
         atomic_write_json(
             PREFERENCES_PATH,
             {
-                "theme": self.theme,
                 "last_session": self.last_session,
                 "geometry": self.geometry,
                 "splitter": self.splitter,

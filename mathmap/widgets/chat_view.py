@@ -14,9 +14,6 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 ASSETS_DIR = Path(__file__).resolve().parent.parent.parent / "assets"
 CHAT_HTML = ASSETS_DIR / "chat.html"
 
-THEME_BG = {"light": "#f4f6fb", "dark": "#0b1220"}
-
-
 class ChatView(QWebEngineView):
     example_clicked = Signal(str)
 
@@ -24,7 +21,6 @@ class ChatView(QWebEngineView):
         super().__init__(parent)
         self._ready = False
         self._pending: list[str] = []
-        self._theme = "light"
         self.setContextMenuPolicy(Qt.DefaultContextMenu)
         settings = self.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
@@ -37,7 +33,7 @@ class ChatView(QWebEngineView):
         settings.setAttribute(
             QWebEngineSettings.WebAttribute.ShowScrollBars, False
         )
-        self.page().setBackgroundColor(QColor(THEME_BG["light"]))
+        self.page().setBackgroundColor(QColor("#f4f6fb"))
         self.loadFinished.connect(self._on_load_finished)
         self.titleChanged.connect(self._on_title_changed)
         self.load(QUrl.fromLocalFile(str(CHAT_HTML)))
@@ -71,11 +67,6 @@ class ChatView(QWebEngineView):
     @staticmethod
     def _json(value) -> str:
         return json.dumps(value, ensure_ascii=False)
-
-    def set_theme(self, theme: str) -> None:
-        self._theme = "dark" if theme == "dark" else "light"
-        self.page().setBackgroundColor(QColor(THEME_BG[self._theme]))
-        self.run_js(f"window.MathMap && window.MathMap.setTheme({self._json(self._theme)});")
 
     def clear(self) -> None:
         self.run_js("window.MathMap && window.MathMap.clear();")
