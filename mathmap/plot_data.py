@@ -441,7 +441,7 @@ def _layout(
             "font": {"size": 10},
         },
         "hovermode": "closest",
-        "dragmode": "zoom" if not is_3d else "orbit",
+        "dragmode": "orbit" if is_3d else "pan",
     }
     if not has_data:
         layout["annotations"] = [
