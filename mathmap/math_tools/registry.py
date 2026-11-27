@@ -109,7 +109,7 @@ _LAYER_3D = {
         "y_max": {"type": "number"},
         "z": {
             "type": "number",
-            "description": "contour3d 的截面高度，默认 0",
+            "description": "contour3d 必填：截面高度，例如 z=1",
         },
         "data_x": {
             "type": "array",
@@ -349,9 +349,12 @@ TOOL_SCHEMAS: list[dict] = [
                     "mode": {
                         "type": "string",
                         "enum": ["new", "append"],
-                        "description": "new 新建标签页；append 追加到现有图",
+                        "description": "new 新建一张图并显示；append 追加到当前图",
                     },
-                    "plot_id": {"type": "string", "description": "append 时的目标图 id"},
+                    "plot_id": {
+                        "type": "string",
+                        "description": "append 时可选；默认使用当前图 id",
+                    },
                     "layers": {"type": "array", "items": _LAYER_2D, "description": "图层列表"},
                     "view": {
                         "type": "array",

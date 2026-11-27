@@ -115,9 +115,12 @@ def _scatter3d_points(raw: dict) -> tuple[list[float], list[float], list[float]]
     for point in points:
         if not isinstance(point, (list, tuple)) or len(point) != 3:
             raise ToolError("三维散点 points 的每一项必须是 [x, y, z]")
-        xs.append(float(point[0]))
-        ys.append(float(point[1]))
-        zs.append(float(point[2]))
+        try:
+            xs.append(float(point[0]))
+            ys.append(float(point[1]))
+            zs.append(float(point[2]))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("三维散点的坐标必须是数字") from exc
     return xs, ys, zs
 
 
@@ -270,13 +273,16 @@ def _layer_from_dict(
         original_text = str(raw.get("expr") or "").strip()
         if not original_text:
             raise ToolError("截面曲线表达式为空")
+        z_raw = raw.get("z", raw.get("z_level"))
+        if z_raw is None:
+            raise ToolError("contour3d 需要 z（截面高度，例如 z=1）")
         check_text = original_text
         if "=" in check_text:
             left, right = check_text.split("=", 1)
             check_text = f"({left}) - ({right})"
         _validate_vars(parse_math(check_text, ["x", "y"]), {"x", "y"}, "截面曲线")
         layer.expr = original_text
-        layer.z_level = _number(raw.get("z"), "z", 0.0)
+        layer.z_level = _number(z_raw, "z", 0.0)
         layer.x_min, layer.x_max = _range(raw, "x", -5.0, 5.0)
         layer.y_min, layer.y_max = _range(raw, "y", -5.0, 5.0)
         if not layer.label:
@@ -350,11 +356,11 @@ def _build_plot(
             existing = ctx.plots.get(plot_id)
             if not existing:
                 raise ToolError(
-                    f"找不到绘图标签 {plot_id}；如果要新建图表，请用 mode=\"new\""
+                    f"找不到图 {plot_id}；如果要新建图表，请用 mode=\"new\""
                 )
             if existing.get("dimension") != dimension:
                 raise ToolError(
-                    f"绘图标签「{existing.get('title', plot_id)}」是 "
+                    f"图「{existing.get('title', plot_id)}」是 "
                     f"{existing.get('dimension')} 图，不能追加 {dimension} 图层"
                 )
             title = str(existing.get("title") or title)
@@ -379,8 +385,14 @@ def _summary_for(spec: PlotSpec, mode: str, existing_title: str = "") -> str:
     if len(labels) > 4:
         preview += f" 等 {len(labels)} 个图层"
     if mode == "append":
-        return f"已向图表《{existing_title or spec.title}》追加 {len(labels)} 个图层：{preview}。图像已更新。"
-    return f"已创建 {spec.dimension.upper()} 图表《{spec.title}》，包含 {len(labels)} 个图层：{preview}。图像已显示在右侧。"
+        return (
+            f"已向图《{existing_title or spec.title}》追加 {len(labels)} 个图层："
+            f"{preview}。图像已自动更新为聊天卡片，无需插入图片。"
+        )
+    return (
+        f"已创建 {spec.dimension.upper()} 图《{spec.title}》，包含 "
+        f"{len(labels)} 个图层：{preview}。图像已自动显示为聊天卡片，无需插入图片。"
+    )
 
 
 def validate_layer(raw: dict, index: int = 0, dimension: str = "2d") -> LayerSpec:
