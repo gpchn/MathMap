@@ -7,6 +7,21 @@ window.MathMapPlot = (() => {
   let pending = null;
   let defaultLayout = null;
   let revision = 0;
+  let interacting = false;
+
+  let wheelTimer = 0;
+  gd.addEventListener('mousedown', () => { interacting = true; });
+  gd.addEventListener(
+    'wheel',
+    () => {
+      interacting = true;
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => { interacting = false; }, 400);
+    },
+    { passive: true }
+  );
+  window.addEventListener('mouseup', () => { interacting = false; });
+  window.addEventListener('blur', () => { interacting = false; });
 
   const MODEBAR_ZH = {
     'Zoom': '缩放',
@@ -106,6 +121,10 @@ window.MathMapPlot = (() => {
 
   function thumbnail() {
     if (!current) return;
+    if (interacting) {
+      setTimeout(thumbnail, 800);
+      return;
+    }
     Plotly.toImage(gd, {
       format: 'png',
       width: 720,

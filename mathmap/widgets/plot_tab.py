@@ -1,8 +1,9 @@
-"""单个绘图标签页：画布 + 图层列表 + 图层编辑器。"""
+"""单个绘图视图：画布 + 图层列表。"""
 
 from __future__ import annotations
 
 import base64
+import json
 import re
 import urllib.parse
 from pathlib import Path
@@ -72,7 +73,8 @@ class PlotTab(QWidget):
         self._updating_list = False
         self._needs_render = True
         self._pending_export: tuple[str, str] | None = None
-        self._thumb_queue: list[str] = []
+        self._thumb_queue: list[tuple[str, str]] = []
+        self._thumb_signatures: dict[str, str] = {}
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.setInterval(40)
@@ -385,17 +387,33 @@ class PlotTab(QWidget):
             if self.spec.layers:
                 plot_id = self.spec.id
                 QTimer.singleShot(
-                    600, lambda: self._capture_thumbnail(plot_id)
+                    1500, lambda: self._capture_thumbnail(plot_id)
                 )
 
     def _capture_thumbnail(self, plot_id: str) -> None:
         if plot_id != self.spec.id or not self.isVisible() or not self.spec.layers:
             return
-        self._thumb_queue.append(plot_id)
+        try:
+            signature = json.dumps(
+                self.spec.to_dict(), sort_keys=True, ensure_ascii=False
+            )
+        except (TypeError, ValueError):
+            signature = ""
+        path = DATA_DIR / "thumbnails" / f"{plot_id}.png"
+        if (
+            signature
+            and path.exists()
+            and self._thumb_signatures.get(plot_id) == signature
+        ):
+            return
+        self._thumb_queue.append((plot_id, signature))
         self.plot_widget.thumbnail()
 
     def _on_thumbnail(self, data_url: str) -> None:
-        plot_id = self._thumb_queue.pop(0) if self._thumb_queue else self.spec.id
+        if self._thumb_queue:
+            plot_id, signature = self._thumb_queue.pop(0)
+        else:
+            plot_id, signature = self.spec.id, ""
         if not data_url or not plot_id:
             return
         try:
@@ -405,6 +423,8 @@ class PlotTab(QWidget):
             (target / f"{plot_id}.png").write_bytes(data)
         except Exception:  # noqa: BLE001
             return
+        if signature:
+            self._thumb_signatures[plot_id] = signature
         self.figure_ready.emit(plot_id, data_url)
 
     def refresh_canvas(self) -> None:
