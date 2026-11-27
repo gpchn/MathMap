@@ -142,6 +142,18 @@ body {
   border-radius: 6px; color: var(--accent); font-size: 12px;
   text-decoration: none;
 }
+.figure-ref {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px; margin: 0 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+.figure-ref:hover { border-color: var(--accent); }
+.figure-ref::before { content: "∑"; font-family: Georgia, serif; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 3px 0; }
 .katex { font-size: 1.04em; }
 .cursor {
@@ -378,7 +390,10 @@ window.MathMap = (() => {
   function renderMarkdown(text) {
     const { replaced, stash } = protectMath(String(text || ''));
     let html = marked.parse(replaced);
-    html = DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
+    html = DOMPurify.sanitize(html, {
+      ADD_ATTR: ['target'],
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|attachment|data):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
+    });
     stash.forEach((math, index) => {
       html = html.split(`@@MATHMAP_MATH_${index}@@`).join(escapeHtml(math));
     });
@@ -403,7 +418,6 @@ window.MathMap = (() => {
   }
 
   function replaceWithImageFallback(image) {
-    if (!image.isConnected) return;
     const fallback = document.createElement('span');
     fallback.className = 'image-error';
     fallback.textContent = image.getAttribute('alt') || '图片无法加载';
@@ -413,6 +427,20 @@ window.MathMap = (() => {
   function guardImages(root) {
     root.querySelectorAll('img').forEach((image) => {
       const src = image.getAttribute('src') || '';
+      if (src.startsWith('attachment://')) {
+        const plotId = src.slice('attachment://'.length).trim();
+        const chip = document.createElement('span');
+        chip.className = 'figure-ref';
+        chip.textContent = image.getAttribute('alt') || '在画布中查看';
+        chip.title = '在画布中打开';
+        if (plotId) {
+          chip.addEventListener('click', () => {
+            document.title = 'MATHMAP_PLOT:' + plotId;
+          });
+        }
+        image.replaceWith(chip);
+        return;
+      }
       if (/^https?:/i.test(src)) {
         const link = document.createElement('a');
         link.href = src;
