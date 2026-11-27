@@ -1,0 +1,25 @@
+[project]
+name = "mathmap"
+version = "0.1.0"
+description = "MathMap 数学 AI 助手"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "sympy>=1.12",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "contourpy>=1.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

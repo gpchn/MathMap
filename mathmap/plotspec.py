@@ -11,6 +11,14 @@ TWO_PI = 6.283185307179586
 
 LAYER_KINDS_2D = ["explicit", "parametric", "polar", "implicit", "data"]
 LAYER_KINDS_3D = ["surface"]
+KIND_NAMES = {
+    "explicit": "显式函数 y=f(x)",
+    "parametric": "参数曲线 (x(t), y(t))",
+    "polar": "极坐标 r=f(θ)",
+    "implicit": "隐函数 f(x,y)=0",
+    "data": "数据点 / 折线",
+    "surface": "曲面 z=f(x,y)",
+}
 LINE_STYLES = {"-": "实线", "--": "虚线", ":": "点线", "-.": "点划线"}
 CMAPS = ["viridis", "plasma", "inferno", "magma", "cividis", "coolwarm", "Spectral"]
 

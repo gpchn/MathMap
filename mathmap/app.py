@@ -248,21 +248,6 @@ QWidget#plotEmpty { background: $bg; }
 QSplitter::handle { background: $border; }
 QSplitter::handle:hover { background: $accent; }
 
-QToolBar#mplToolbar {
-    background: #f8fafc;
-    border: 0;
-    border-bottom: 1px solid #e5e7eb;
-    spacing: 2px;
-    padding: 2px 4px;
-}
-QToolBar#mplToolbar QToolButton {
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    padding: 2px;
-}
-QToolBar#mplToolbar QToolButton:hover { background: #e2e8f0; border-color: #cbd5e1; }
-
 QMenu {
     background: $panel;
     border: 1px solid $borderStrong;

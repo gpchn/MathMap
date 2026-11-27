@@ -5,7 +5,7 @@ MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问�
 - 界面：PySide6 桌面应用，聊天区 + 多标签绘图工作区，浅色 / 深色主题
 - 模型：智谱 BigModel `GLM-4-Flash-250414`（OpenAI 兼容接口，原生 function calling）
 - 渲染：QWebEngine + KaTeX + marked + DOMPurify，支持 Markdown、行内 / 独立公式
-- 绘图：matplotlib 交互式画布，支持缩放、平移、3D 旋转、PNG / SVG 导出
+- 绘图：QWebEngine + Plotly 画布，支持缩放、平移、3D 旋转、PNG / SVG 导出
 - 会话：多会话 JSON 持久化，重启后恢复对话、图表与 Python 授权状态
 
 ## 功能
@@ -26,11 +26,11 @@ MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问�
 ### 绘图工作区
 
 - 每个标签页是一套独立图层栈，2D 与 3D 标签可共存
-- 图层可添加、删除、上移、下移、显示 / 隐藏、改颜色 / 线宽 / 线型 / 标签
-- 隐函数支持 `x^2 + y^2 = 1` 或 `x^2 + y^2 - 1` 写法
-- 数据图层支持粘贴两列数值（逗号、空格或换行分隔）
+- 图层可添加、删除、上移、下移、显示 / 隐藏；参数由 Agent 或工具生成
+- 画布只读：不能拖动或修改图元，只支持缩放、平移、3D 旋转等查看操作
+- 隐函数支持 `x^2 + y^2 = 1` 或 `x^2 + y^2 - 1` 写法，由 contourpy 提取等值线
 - Agent 可以新建图表，也可以用 `mode="append"` 向当前图表追加图层
-- 导出 PNG（200 dpi）或 SVG；画布始终为浅色，保证打印效果
+- 导出 PNG（2 倍分辨率）或 SVG（仅 2D）；画布始终为浅色，保证打印效果
 
 ### Python 沙箱
 
@@ -47,13 +47,14 @@ MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问�
 
 ## 安装
 
+需要 [uv](https://docs.astral.sh/uv/)（仓库已附带 `uv.lock`）：
+
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+uv sync
+uv run python main.py
 ```
 
-依赖包括 PySide6、matplotlib、numpy、scipy、sympy、requests、python-dotenv。
+依赖包括 PySide6（含 WebEngine）、numpy、scipy、sympy、contourpy、requests、python-dotenv。
 
 ## 配置
 
@@ -101,17 +102,18 @@ python main.py
 - 右上角 `＋` 新建 2D / 3D 图表
 - 标签上的 `×` 关闭标签；右键标签可重命名、关闭其他标签
 - 图层列表下方的 `＋` 添加图层，`－` 删除，`↑` / `↓` 调整顺序
-- 画布下方表单修改图层参数后点击「应用修改」
-- 顶部按钮导出 PNG / SVG、重置视图、切换网格 / 图例 / 等比例
+- 画布只读：滚轮缩放、拖动平移，3D 图拖动旋转；不提供画面内编辑
+- 顶部按钮导出 PNG / SVG（SVG 仅 2D）、重置视图、切换网格 / 图例 / 等比例
 
 ## 目录结构
 
 ```
 main.py                 启动入口
-requirements.txt        Python 依赖
+pyproject.toml          uv 项目与依赖
+requirements.txt        Python 依赖（兼容 pip）
 .env / .env.example     API 配置
 SPEC.md                 产品与实现规格
-assets/                 KaTeX、marked、DOMPurify、chat.html
+assets/                 chat.html、plot.html、plot.js、KaTeX、Plotly
 mathmap/
   app.py                QApplication、主题、图标
   config.py             .env 读写、数据目录、用户偏好
@@ -121,7 +123,8 @@ mathmap/
   sandbox_runner.py     子进程引导脚本
   sessions.py           多会话 JSON 存储
   plotspec.py           图层 / 图表数据模型
-  render.py             matplotlib 渲染
+  colors.py             CSS 颜色校验
+  plot_data.py          PlotSpec → Plotly 数据、采样、等值线
   math_tools/           8 个工具的实现与注册表
   widgets/              主窗口、聊天、绘图、设置、确认框
 data/                   运行时自动创建：sessions、exports、tmp、preferences.json
@@ -133,8 +136,9 @@ data/                   运行时自动创建：sessions、exports、tmp、prefe
 - 工具调用最多 8 轮；每轮流式输出，可随时停止。
 - 聊天区与 Agent 之间通过 Qt Signal 通信，网络与沙箱工作在线程中执行，界面保持响应。
 - 绘图规格（`PlotSpec`）是可 JSON 序列化的数据，会话保存时只存参数，恢复时重新渲染。
-- 表达式解析使用 sympy，并限制危险语法；绘图用 `lambdify` + numpy 求值。
-- Python 沙箱使用 `python -I` 独立进程，设置 `MPLBACKEND=Agg`，不导入应用代码。
+- 表达式解析使用 sympy，并限制危险语法；绘图用 `lambdify` + numpy 采样，隐函数用 contourpy 提取等值线。
+- 画布是 QWebEngineView，Python 生成 Plotly figure 后经 QWebChannel 推送给前端；导出由 Plotly `toImage` 完成。
+- Python 沙箱使用 `python -I` 独立进程，不导入应用代码。
 
 ## 常见问题
 
@@ -149,7 +153,7 @@ python main.py
 
 **中文显示为方框**
 
-系统需要安装中文字体（Windows 通常自带 Microsoft YaHei）。matplotlib 使用 Microsoft YaHei / SimHei / Noto Sans CJK 作为回退字体。
+系统需要安装中文字体（Windows 通常自带 Microsoft YaHei）。Plotly 画布使用 Microsoft YaHei / Segoe UI / Noto Sans CJK 作为回退字体。
 
 **API 返回 401 / 403**
 
@@ -170,5 +174,6 @@ python main.py
 ## 第三方资源
 
 - [KaTeX](https://katex.org/) 0.16.11（MIT）
+- [Plotly.js](https://plotly.com/javascript/) 2.35.2（MIT）
 - [marked](https://marked.js.org/)（MIT）
 - [DOMPurify](https://github.com/cure53/DOMPurify)（Apache-2.0 / MPL-2.0）

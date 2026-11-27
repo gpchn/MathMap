@@ -6,9 +6,9 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-import matplotlib.colors as mcolors
 import sympy as sp
 
+from ..colors import is_color_like
 from ..plotspec import (
     CMAPS,
     LINE_STYLES,
@@ -125,7 +125,7 @@ def _layer_from_dict(
 
     layer = LayerSpec(kind=kind)
     layer.color = str(raw.get("color") or "").strip()
-    if layer.color and not mcolors.is_color_like(layer.color):
+    if layer.color and not is_color_like(layer.color):
         layer.color = ""
     if not layer.color and kind != "surface":
         layer.color = PLOT_COLORS[index % len(PLOT_COLORS)]

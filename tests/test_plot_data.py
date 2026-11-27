@@ -1,0 +1,118 @@
+"""PlotSpec → Plotly 数据转换的单元测试（无 GUI）。"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from mathmap.colors import is_color_like
+from mathmap.plot_data import build_figure
+from mathmap.plotspec import LayerSpec, PlotSpec, default_layer
+
+
+def _figure(spec: PlotSpec) -> dict:
+    figure, errors = build_figure(spec)
+    assert errors == []
+    return figure
+
+
+def test_explicit_layer():
+    figure = _figure(PlotSpec(layers=[default_layer("explicit")]))
+    trace = figure["data"][0]
+    assert trace["type"] == "scatter"
+    assert trace["mode"] == "lines"
+    assert len(trace["x"]) == 1200
+    assert all(y is None or isinstance(y, float) for y in trace["y"])
+
+
+def test_parametric_layer_closes_circle():
+    figure = _figure(PlotSpec(layers=[default_layer("parametric")]))
+    trace = figure["data"][0]
+    assert trace["mode"] == "lines"
+    assert trace["x"][0] == pytest.approx(1.0)
+    assert trace["y"][0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_polar_layer():
+    figure = _figure(PlotSpec(layers=[default_layer("polar")]))
+    trace = figure["data"][0]
+    assert trace["mode"] == "lines"
+    assert max(trace["x"]) == pytest.approx(2.0, abs=0.02)
+
+
+def test_implicit_layer_contour():
+    figure = _figure(PlotSpec(layers=[default_layer("implicit")]))
+    trace = figure["data"][0]
+    points = list(zip(trace["x"], trace["y"]))
+    for x, y in points:
+        if x is None:
+            continue
+        assert x**2 + y**2 == pytest.approx(1.0, abs=0.05)
+
+
+def test_data_layer():
+    figure = _figure(PlotSpec(layers=[default_layer("data")]))
+    trace = figure["data"][0]
+    assert trace["mode"] == "lines+markers"
+    assert trace["x"] == [0.0, 1.0, 2.0, 3.0, 4.0]
+    assert "marker" in trace
+
+
+def test_surface_layer_and_own_export_button():
+    spec = PlotSpec(dimension="3d", layers=[default_layer("surface")])
+    figure = _figure(spec)
+    trace = figure["data"][0]
+    assert trace["type"] == "surface"
+    assert len(trace["z"]) == 80
+    assert figure["layout"]["scene"]
+    # Plotly 自带的下载按钮隐藏，导出统一走顶部 PNG/SVG 按钮。
+    assert "toImage" in figure["config"]["modeBarButtonsToRemove"]
+
+
+def test_hidden_and_invalid_layers_are_skipped():
+    hidden = default_layer("explicit")
+    hidden.visible = False
+    broken = LayerSpec(kind="explicit", expr="sin(")
+    figure, errors = build_figure(PlotSpec(layers=[hidden, broken]))
+    assert figure["data"] == []
+    assert len(errors) == 1
+    assert "图层 2" in errors[0]
+
+
+def test_empty_plot_has_hint():
+    figure = _figure(PlotSpec(layers=[]))
+    assert figure["data"] == []
+    assert figure["layout"]["annotations"]
+
+
+def test_figure_is_json_safe():
+    spec = PlotSpec(
+        layers=[
+            default_layer("explicit"),
+            default_layer("parametric"),
+            default_layer("polar"),
+            default_layer("implicit"),
+            default_layer("data"),
+        ]
+    )
+    figure = _figure(spec)
+    text = json.dumps(figure, ensure_ascii=False, allow_nan=False)
+    assert "NaN" not in text and "Infinity" not in text
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("#2563eb", True),
+        ("#fff", True),
+        ("#2563eb80", True),
+        ("rgb(37, 99, 235)", True),
+        ("steelblue", True),
+        ("not-a-color", False),
+        ("", False),
+        ("rgb(1,2", False),
+    ],
+)
+def test_color_validation(value, expected):
+    assert is_color_like(value) is expected

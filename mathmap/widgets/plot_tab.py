@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import re
+import urllib.parse
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ..config import DATA_DIR, ensure_dirs
 from ..plotspec import (
+    KIND_NAMES,
     LAYER_KINDS_2D,
     LAYER_KINDS_3D,
     PLOT_COLORS,
@@ -33,7 +36,6 @@ from ..plotspec import (
     default_layer,
     layer_label,
 )
-from .layer_editor import KIND_NAMES, LayerEditor
 from .plot_canvas import PlotWidget
 
 
@@ -48,6 +50,17 @@ def _safe_filename(text: str) -> str:
     return cleaned[:60] or "plot"
 
 
+def _decode_data_url(url: str) -> bytes:
+    if not url or not url.startswith("data:"):
+        raise ValueError("导出数据格式不正确")
+    header, _, data = url.partition(",")
+    if not data:
+        raise ValueError("导出数据为空")
+    if ";base64" in header:
+        return base64.b64decode(data)
+    return urllib.parse.unquote_to_bytes(data)
+
+
 class PlotTab(QWidget):
     changed = Signal()
     title_changed = Signal(str)
@@ -56,6 +69,8 @@ class PlotTab(QWidget):
         super().__init__(parent)
         self.spec = spec or PlotSpec(title="新建图表", dimension="2d", layers=[])
         self._updating_list = False
+        self._needs_render = True
+        self._pending_export: tuple[str, str] | None = None
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.setInterval(40)
@@ -171,19 +186,10 @@ class PlotTab(QWidget):
         layer_layout.addLayout(button_row)
         body.addWidget(layer_panel)
 
-        right = QSplitter(Qt.Vertical)
-        right.setChildrenCollapsible(False)
-        right.setHandleWidth(1)
         self.plot_widget = PlotWidget()
-        right.addWidget(self.plot_widget)
-
-        self.editor = LayerEditor()
-        self.editor.setMinimumHeight(160)
-        right.addWidget(self.editor)
-        right.setSizes([520, 250])
-        right.setStretchFactor(0, 1)
-        right.setStretchFactor(1, 0)
-        body.addWidget(right)
+        self.plot_widget.export_ready.connect(self._on_export_ready)
+        self.plot_widget.render_error.connect(self._on_render_error)
+        body.addWidget(self.plot_widget)
         body.setSizes([180, 760])
         body.setStretchFactor(0, 0)
         body.setStretchFactor(1, 1)
@@ -198,7 +204,6 @@ class PlotTab(QWidget):
         footer_layout.addWidget(self.status_label, 1)
         root.addWidget(footer)
 
-        self.editor.layer_applied.connect(self._on_layer_applied)
         self._rebuild_add_menu()
         self.set_spec(self.spec, emit_changed=False)
 
@@ -264,8 +269,6 @@ class PlotTab(QWidget):
             self.layer_list.setCurrentRow(select)
         elif self.spec.layers:
             self.layer_list.setCurrentRow(0)
-        else:
-            self.editor.clear()
         self._update_buttons()
 
     def _update_buttons(self) -> None:
@@ -277,10 +280,6 @@ class PlotTab(QWidget):
         )
 
     def _on_layer_selected(self, row: int) -> None:
-        if 0 <= row < len(self.spec.layers):
-            self.editor.set_layer(self.spec.layers[row], self.spec.dimension, row)
-        else:
-            self.editor.clear()
         self._update_buttons()
 
     def _on_item_changed(self, item: QListWidgetItem) -> None:
@@ -293,17 +292,6 @@ class PlotTab(QWidget):
         if self.spec.layers[index].visible == visible:
             return
         self.spec.layers[index].visible = visible
-        self.render()
-        self.changed.emit()
-
-    def _on_layer_applied(self, layer: object) -> None:
-        if not isinstance(layer, LayerSpec):
-            return
-        row = self.layer_list.currentRow()
-        if not (0 <= row < len(self.spec.layers)):
-            return
-        self.spec.layers[row] = layer
-        self._refresh_list(select=row)
         self.render()
         self.changed.emit()
 
@@ -361,25 +349,48 @@ class PlotTab(QWidget):
         self.changed.emit()
 
     def render(self) -> None:
-        self._render_timer.start()
+        self._needs_render = True
+        if self.isVisible():
+            self._render_timer.start()
 
     def _render_now(self) -> None:
-        errors = self.plot_widget.canvas.render_spec(self.spec)
+        if not self.isVisible():
+            return
+        self._needs_render = False
+        errors = self.plot_widget.set_spec(self.spec)
         count = len(self.spec.layers)
         if errors:
-            self.status_label.setText("⚠ " + "；".join(errors[:2]))
-            self.status_label.setProperty("hasError", True)
+            self._set_status("⚠ " + "；".join(errors[:2]), True)
         else:
-            self.status_label.setText(
+            self._set_status(
                 f"{count} 个图层 · {'3D' if self.spec.dimension == '3d' else '2D'}"
             )
-            self.status_label.setProperty("hasError", False)
+
+    def refresh_canvas(self) -> None:
+        if self._needs_render:
+            self._render_now()
+        else:
+            self.plot_widget.refresh()
+
+    def showEvent(self, event):  # noqa: N802 - Qt 命名
+        super().showEvent(event)
+        QTimer.singleShot(0, self.refresh_canvas)
+
+    def _set_status(self, text: str, error: bool = False) -> None:
+        self.status_label.setText(text)
+        self.status_label.setProperty("hasError", bool(error))
         style = self.status_label.style()
         style.unpolish(self.status_label)
         style.polish(self.status_label)
 
+    def _on_render_error(self, message: str) -> None:
+        self._set_status("⚠ " + message, True)
+
     # ---------------------------------------------------------------- export
     def export_image(self, fmt: str) -> None:
+        if fmt == "svg" and self.spec.dimension == "3d":
+            self._set_status("⚠ 3D 图不支持 SVG 导出，请使用 PNG", True)
+            return
         ensure_dirs()
         out_dir = DATA_DIR / "exports"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -392,17 +403,25 @@ class PlotTab(QWidget):
             return
         if not Path(path).suffix:
             path += f".{fmt}"
-        try:
-            self.plot_widget.canvas.save(path)
-        except Exception as exc:  # noqa: BLE001
-            self.status_label.setText(f"⚠ 导出失败：{exc}")
-            self.status_label.setProperty("hasError", True)
+        self._pending_export = (fmt, path)
+        self.plot_widget.export_image(fmt)
+
+    def _on_export_ready(self, fmt: str, data_url: str) -> None:
+        pending = self._pending_export
+        self._pending_export = None
+        if pending is None:
             return
-        self.status_label.setText(f"✓ 已导出到 {path}")
-        self.status_label.setProperty("hasError", False)
-        style = self.status_label.style()
-        style.unpolish(self.status_label)
-        style.polish(self.status_label)
+        expected_fmt, path = pending
+        if fmt != expected_fmt:
+            self._set_status(f"⚠ 导出格式不匹配：{fmt}", True)
+            return
+        try:
+            data = _decode_data_url(data_url)
+            Path(path).write_bytes(data)
+        except Exception as exc:  # noqa: BLE001
+            self._set_status(f"⚠ 导出失败：{exc}", True)
+            return
+        self._set_status(f"✓ 已导出到 {path}")
 
     def to_dict(self) -> dict:
         return self.spec.to_dict()

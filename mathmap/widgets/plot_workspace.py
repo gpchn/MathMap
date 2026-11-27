@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QPoint, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
@@ -135,6 +135,7 @@ class PlotWorkspace(QWidget):
         self._add_tab_widget(tab)
         if select:
             self.tabs.setCurrentWidget(tab)
+            QTimer.singleShot(0, tab.refresh_canvas)
         self._update_stack()
         self.changed.emit()
         return tab
@@ -193,6 +194,9 @@ class PlotWorkspace(QWidget):
 
     def _on_current_changed(self, index: int) -> None:
         self._update_stack()
+        tab = self.current_tab()
+        if tab is not None:
+            QTimer.singleShot(0, tab.refresh_canvas)
         self.current_changed.emit()
 
     def _update_stack(self) -> None:
@@ -253,6 +257,7 @@ class PlotWorkspace(QWidget):
             selected = self.tabs.widget(0)  # type: ignore[assignment]
         if selected is not None:
             self.tabs.setCurrentWidget(selected)
+            QTimer.singleShot(0, selected.refresh_canvas)
         self.tabs.blockSignals(False)
         self._update_stack()
         self.current_changed.emit()
