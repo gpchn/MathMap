@@ -48,15 +48,16 @@ class PlotWorkspace(QWidget):
         widget = QWidget()
         widget.setObjectName("plotEmpty")
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(28, 28, 28, 28)
+        layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(0)
         layout.addStretch(1)
 
         card = QFrame()
         card.setObjectName("emptyCard")
+        card.setMinimumWidth(400)
         card.setMaximumWidth(480)
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(34, 30, 34, 30)
+        card_layout.setContentsMargins(30, 26, 30, 26)
         card_layout.setSpacing(10)
         card_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
@@ -76,6 +77,7 @@ class PlotWorkspace(QWidget):
         hint.setObjectName("emptyHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setWordWrap(True)
+        hint.setMinimumWidth(320)
 
         card_layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
         card_layout.addSpacing(6)
