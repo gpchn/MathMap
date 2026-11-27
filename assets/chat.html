@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>MathMap</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root {
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --panel-2: #f8fafc;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --accent: #2563eb;
+  --accent-soft: #dbeafe;
+  --accent-strong: #1d4ed8;
+  --green: #16a34a;
+  --green-soft: #dcfce7;
+  --red: #dc2626;
+  --red-soft: #fef2f2;
+  --red-border: #fecaca;
+  --code-bg: #0f172a;
+  --code-text: #e2e8f0;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .04);
+}
+html[data-theme="dark"] {
+  --bg: #0b1220;
+  --panel: #111c2e;
+  --panel-2: #0f1829;
+  --text: #e5e7eb;
+  --muted: #94a3b8;
+  --border: #26344a;
+  --border-strong: #334155;
+  --accent: #60a5fa;
+  --accent-soft: #172554;
+  --accent-strong: #93c5fd;
+  --green: #4ade80;
+  --green-soft: #052e16;
+  --red: #f87171;
+  --red-soft: #2a1215;
+  --red-border: #7f1d1d;
+  --code-bg: #020617;
+  --code-text: #e2e8f0;
+  --shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.18);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+#chat-scroll { height: 100vh; overflow-y: auto; overflow-x: hidden; }
+#messages {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 26px 28px 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.msg { animation: fadein .18s ease-out; }
+@keyframes fadein { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.msg.user {
+  align-self: flex-end;
+  max-width: 84%;
+  background: var(--accent);
+  color: #fff;
+  padding: 11px 16px;
+  border-radius: 18px 18px 4px 18px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.msg.user .content p { margin: .2em 0; }
+.msg.user a { color: #dbeafe; }
+.msg.user code { background: rgba(255,255,255,.16); color: #fff; }
+.msg.assistant { display: flex; gap: 12px; align-items: flex-start; }
+.avatar {
+  flex: 0 0 auto;
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 17px;
+  margin-top: 2px;
+}
+.bubble {
+  flex: 1; min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px 16px 16px 16px;
+  padding: 13px 18px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.content > :first-child { margin-top: 0; }
+.content > :last-child { margin-bottom: 0; }
+.content p { margin: .5em 0; }
+.content h1, .content h2, .content h3, .content h4 { margin: 1em 0 .4em; line-height: 1.35; }
+.content h1 { font-size: 1.35em; }
+.content h2 { font-size: 1.2em; }
+.content h3 { font-size: 1.08em; }
+.content ul, .content ol { margin: .5em 0; padding-left: 1.5em; }
+.content li { margin: .2em 0; }
+.content blockquote {
+  margin: .7em 0; padding: .3em 1em;
+  border-left: 3px solid var(--accent);
+  background: var(--panel-2);
+  color: var(--muted);
+  border-radius: 0 8px 8px 0;
+}
+.content a { color: var(--accent); text-decoration: none; }
+.content a:hover { text-decoration: underline; }
+.content code {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+  font-size: .9em;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: .08em .35em;
+}
+.content pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  border-radius: 10px;
+  padding: 13px 15px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.content pre code {
+  background: none; border: 0; padding: 0; color: inherit; font-size: inherit;
+}
+.content table {
+  border-collapse: collapse;
+  margin: .7em 0;
+  font-size: 13px;
+  max-width: 100%;
+  overflow-x: auto;
+  display: block;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 6px 10px; }
+.content th { background: var(--panel-2); font-weight: 600; }
+.content hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+.content img { max-width: 100%; border-radius: 8px; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 3px 0; }
+.katex { font-size: 1.04em; }
+.cursor {
+  display: none;
+  width: 2px; height: 1.05em;
+  background: var(--accent);
+  margin-left: 3px;
+  vertical-align: -2px;
+  animation: blink 1s steps(2, start) infinite;
+}
+.msg.streaming .cursor { display: inline-block; }
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+.tool-card {
+  margin-left: 42px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15,23,42,.03);
+}
+.tool-card summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  user-select: none;
+}
+.tool-card summary::-webkit-details-marker { display: none; }
+.tool-card[open] .chevron { transform: rotate(180deg); }
+.chevron { margin-left: auto; color: var(--muted); font-size: 11px; transition: transform .15s; }
+.tool-icon {
+  width: 21px; height: 21px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--accent); font-family: Georgia, serif;
+}
+.tool-name { font-family: "Cascadia Code", Consolas, monospace; font-weight: 600; font-size: 12.5px; }
+.tool-status { color: var(--muted); font-size: 12px; }
+.tool-card.running .tool-status::before {
+  content: ""; display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--accent); margin-right: 5px;
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: .3; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+.tool-card.ok .tool-status { color: var(--green); }
+.tool-card.ok .tool-status::before {
+  content: "✓"; margin-right: 4px; color: var(--green);
+}
+.tool-card.error { border-color: var(--red-border); }
+.tool-card.error .tool-status { color: var(--red); }
+.tool-card.error .tool-status::before { content: "!"; font-weight: 700; margin-right: 4px; }
+.tool-body { border-top: 1px solid var(--border); padding: 11px 13px 13px; background: var(--panel-2); }
+.tool-section + .tool-section { margin-top: 10px; }
+.tool-label {
+  font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 4px; font-weight: 600;
+}
+.tool-args {
+  margin: 0; max-height: 200px; overflow: auto;
+  background: var(--code-bg); color: var(--code-text);
+  border-radius: 8px; padding: 9px 11px; font-size: 11.5px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+}
+.tool-result { font-size: 13px; }
+.tool-result > :first-child { margin-top: 0; }
+.tool-result > :last-child { margin-bottom: 0; }
+
+.error-card {
+  margin-left: 42px;
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.error-card strong { margin-right: 4px; }
+
+#empty {
+  max-width: 760px;
+  margin: 7vh auto 0;
+  padding: 0 28px 40px;
+  text-align: center;
+}
+#empty .logo {
+  width: 66px; height: 66px; border-radius: 20px;
+  margin: 0 auto 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, var(--accent), #7c3aed);
+  color: #fff; font-size: 36px; font-family: Georgia, serif;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, .25);
+}
+#empty h1 { font-size: 27px; margin: 0 0 6px; letter-spacing: -.02em; }
+#empty .sub { color: var(--muted); margin: 0 0 28px; font-size: 14px; }
+.examples {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; text-align: left;
+}
+.example {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  transition: border-color .15s, transform .15s;
+  cursor: pointer;
+}
+.example:hover { border-color: var(--accent); transform: translateY(-1px); }
+.example .tag {
+  display: block; font-size: 10.5px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px;
+}
+@media (max-width: 700px) {
+  #messages { padding: 18px 16px 70px; }
+  .examples { grid-template-columns: 1fr; }
+  .tool-card, .error-card { margin-left: 0; }
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
+::selection { background: var(--accent-soft); }
+</style>
+</head>
+<body>
+<div id="chat-scroll">
+  <div id="messages"></div>
+  <div id="empty">
+    <div class="logo">∑</div>
+    <h1>MathMap</h1>
+    <p class="sub">数学 AI 助手 · 符号计算 · 数值分析 · 2D / 3D 可视化</p>
+    <div class="examples">
+      <div class="example" data-prompt="解方程 x^2 - 5*x + 6 = 0，并画出对应抛物线"><span class="tag">代数</span>解方程 x² − 5x + 6 = 0，并画出对应抛物线</div>
+      <div class="example" data-prompt="求 sin(x)/x 在 x→0 时的极限，并画出函数图像"><span class="tag">微积分</span>求 sin(x)/x 在 x→0 时的极限，并画图</div>
+      <div class="example" data-prompt="计算矩阵 [[1,2],[3,4]] 的特征值与特征向量"><span class="tag">线性代数</span>计算矩阵 [[1,2],[3,4]] 的特征值与特征向量</div>
+      <div class="example" data-prompt="对数据 [12,15,18,22,25,30] 做描述统计"><span class="tag">统计</span>对数据 [12,15,18,22,25,30] 做描述统计与线性回归</div>
+    </div>
+  </div>
+</div>
+
+<script src="marked.min.js"></script>
+<script src="purify.min.js"></script>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.querySelectorAll('.example').forEach((el) => {
+  el.addEventListener('click', () => {
+    const prompt = el.dataset.prompt || el.textContent || '';
+    document.title = 'MATHMAP_EXAMPLE:' + encodeURIComponent(prompt);
+  });
+});
+</script>
+<script>
+window.MathMap = (() => {
+  const scrollEl = document.getElementById('chat-scroll');
+  const messagesEl = document.getElementById('messages');
+  const emptyEl = document.getElementById('empty');
+  const assistantMap = new Map();
+  const toolMap = new Map();
+  let counter = 0;
+
+  marked.setOptions({ gfm: true, breaks: true });
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function protectMath(text) {
+    const stash = [];
+    const pattern = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^$\n]*?\$)/g;
+    const replaced = text.replace(pattern, (match) => {
+      const key = `@@MATHMAP_MATH_${stash.length}@@`;
+      stash.push(match);
+      return key;
+    });
+    return { replaced, stash };
+  }
+
+  function renderMarkdown(text) {
+    const { replaced, stash } = protectMath(String(text || ''));
+    let html = marked.parse(replaced);
+    html = DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
+    stash.forEach((math, index) => {
+      html = html.split(`@@MATHMAP_MATH_${index}@@`).join(escapeHtml(math));
+    });
+    return html;
+  }
+
+  function renderMath(el) {
+    try {
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '$', right: '$', display: false }
+        ],
+        throwOnError: false,
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      });
+    } catch (err) {
+      console.warn('KaTeX render failed', err);
+    }
+  }
+
+  function setContent(el, text) {
+    el.innerHTML = renderMarkdown(text);
+    renderMath(el);
+  }
+
+  function nearBottom() {
+    return scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 90;
+  }
+
+  function scrollToBottom(force) {
+    if (force || nearBottom()) {
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+    }
+  }
+
+  function updateEmpty() {
+    const has = messagesEl.children.length > 0;
+    emptyEl.style.display = has ? 'none' : 'block';
+  }
+
+  function makeUser(content) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg user';
+    const body = document.createElement('div');
+    body.className = 'content';
+    setContent(body, content);
+    wrap.appendChild(body);
+    messagesEl.appendChild(wrap);
+    updateEmpty();
+    return wrap;
+  }
+
+  function makeAssistant(id, content, streaming) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant' + (streaming ? ' streaming' : '');
+    wrap.dataset.msgId = id;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '∑';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    const body = document.createElement('div');
+    body.className = 'content';
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+    bubble.appendChild(body);
+    bubble.appendChild(cursor);
+    wrap.appendChild(avatar);
+    wrap.appendChild(bubble);
+    setContent(body, content);
+    messagesEl.appendChild(wrap);
+    assistantMap.set(id, { wrap, body });
+    updateEmpty();
+    return wrap;
+  }
+
+  function addUser(content) {
+    makeUser(content);
+    scrollToBottom(true);
+  }
+
+  function addAssistant(id, content, streaming) {
+    if (!assistantMap.has(id)) {
+      makeAssistant(id, content || '', streaming !== false);
+    } else {
+      updateAssistant(id, content || '', streaming !== false);
+    }
+    scrollToBottom(false);
+  }
+
+  function updateAssistant(id, content, streaming) {
+    let item = assistantMap.get(id);
+    if (!item) {
+      makeAssistant(id, content || '', streaming !== false);
+      item = assistantMap.get(id);
+    }
+    const stick = nearBottom();
+    setContent(item.body, content || '');
+    item.wrap.classList.toggle('streaming', streaming !== false);
+    if (stick) scrollToBottom(true);
+  }
+
+  function finishAssistant(id, content) {
+    updateAssistant(id, content, false);
+  }
+
+  function makeTool(id, name, args) {
+    const card = document.createElement('details');
+    card.className = 'tool-card running';
+    card.dataset.toolId = id;
+    const summary = document.createElement('summary');
+    summary.innerHTML =
+      '<span class="tool-icon">ƒ</span>' +
+      `<span class="tool-name">${escapeHtml(name || 'tool')}</span>` +
+      '<span class="tool-status">运行中…</span>' +
+      '<span class="chevron">▾</span>';
+    const body = document.createElement('div');
+    body.className = 'tool-body';
+    const argsSection = document.createElement('div');
+    argsSection.className = 'tool-section';
+    const argsLabel = document.createElement('div');
+    argsLabel.className = 'tool-label';
+    argsLabel.textContent = '参数';
+    const argsPre = document.createElement('pre');
+    argsPre.className = 'tool-args';
+    argsPre.textContent = prettyArgs(args);
+    argsSection.appendChild(argsLabel);
+    argsSection.appendChild(argsPre);
+    const resultSection = document.createElement('div');
+    resultSection.className = 'tool-section';
+    const resultLabel = document.createElement('div');
+    resultLabel.className = 'tool-label';
+    resultLabel.textContent = '结果';
+    const resultBody = document.createElement('div');
+    resultBody.className = 'tool-result';
+    resultBody.textContent = '等待工具返回…';
+    resultSection.appendChild(resultLabel);
+    resultSection.appendChild(resultBody);
+    body.appendChild(argsSection);
+    body.appendChild(resultSection);
+    card.appendChild(summary);
+    card.appendChild(body);
+    messagesEl.appendChild(card);
+    toolMap.set(id, { card, resultBody, status: summary.querySelector('.tool-status') });
+    updateEmpty();
+    return card;
+  }
+
+  function prettyArgs(args) {
+    if (args === null || args === undefined || args === '') return '（无参数）';
+    if (typeof args === 'object') {
+      try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+    }
+    const text = String(args);
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
+  }
+
+  function addTool(id, name, args) {
+    if (!toolMap.has(id)) makeTool(id, name, args);
+    scrollToBottom(false);
+  }
+
+  function updateTool(id, ok, summary) {
+    let item = toolMap.get(id);
+    if (!item) {
+      makeTool(id, 'tool', '');
+      item = toolMap.get(id);
+    }
+    const stick = nearBottom();
+    item.card.classList.remove('running', 'ok', 'error');
+    item.card.classList.add(ok ? 'ok' : 'error');
+    item.status.textContent = ok ? '完成' : '出错';
+    if (ok) {
+      item.resultBody.innerHTML = renderMarkdown(summary || '完成');
+      renderMath(item.resultBody);
+    } else {
+      item.resultBody.textContent = summary || '工具执行失败';
+    }
+    if (stick) scrollToBottom(true);
+  }
+
+  function addError(text) {
+    const card = document.createElement('div');
+    card.className = 'error-card';
+    const strong = document.createElement('strong');
+    strong.textContent = '⚠ 出错了';
+    card.appendChild(strong);
+    card.appendChild(document.createTextNode(String(text || '')));
+    messagesEl.appendChild(card);
+    updateEmpty();
+    scrollToBottom(true);
+  }
+
+  function renderTranscript(entries) {
+    messagesEl.innerHTML = '';
+    assistantMap.clear();
+    toolMap.clear();
+    (entries || []).forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      if (entry.type === 'user') {
+        makeUser(entry.content || '');
+      } else if (entry.type === 'assistant') {
+        const id = entry.id || `hist-${counter++}`;
+        makeAssistant(id, entry.content || '', false);
+      } else if (entry.type === 'tool') {
+        const id = entry.id || `tool-${counter++}`;
+        makeTool(id, entry.name, entry.args);
+        updateTool(id, !!entry.ok, entry.summary);
+      } else if (entry.type === 'error') {
+        addError(entry.content);
+      }
+    });
+    updateEmpty();
+    scrollToBottom(true);
+  }
+
+  function clear() {
+    messagesEl.innerHTML = '';
+    assistantMap.clear();
+    toolMap.clear();
+    updateEmpty();
+    scrollEl.scrollTop = 0;
+  }
+
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+  }
+
+  function appendExample(text) {
+    // 供后续需要时调用；当前示例卡仅作展示
+    return text;
+  }
+
+  return {
+    addUser,
+    addAssistant,
+    updateAssistant,
+    finishAssistant,
+    addTool,
+    updateTool,
+    addError,
+    renderTranscript,
+    clear,
+    setTheme,
+    appendExample
+  };
+})();
+</script>
+</body>
+</html>

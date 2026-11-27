@@ -1,0 +1,235 @@
+"""绘图数据模型：图层与图表规格，可 JSON 序列化。"""
+
+from __future__ import annotations
+
+import math
+import uuid
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+TWO_PI = 6.283185307179586
+
+LAYER_KINDS_2D = ["explicit", "parametric", "polar", "implicit", "data"]
+LAYER_KINDS_3D = ["surface"]
+LINE_STYLES = {"-": "实线", "--": "虚线", ":": "点线", "-.": "点划线"}
+CMAPS = ["viridis", "plasma", "inferno", "magma", "cividis", "coolwarm", "Spectral"]
+
+PLOT_COLORS = [
+    "#2563eb",
+    "#dc2626",
+    "#16a34a",
+    "#9333ea",
+    "#ea580c",
+    "#0891b2",
+    "#ca8a04",
+    "#db2777",
+]
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def _as_float(value: Any, default: float | None = None) -> float | None:
+    try:
+        result = float(value)
+        if not math.isfinite(result):
+            return default
+        return result
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_float_list(value: Any) -> list[float]:
+    if not isinstance(value, (list, tuple)):
+        return []
+    result: list[float] = []
+    for item in value:
+        number = _as_float(item)
+        if number is None:
+            continue
+        result.append(number)
+    return result
+
+
+@dataclass
+class LayerSpec:
+    kind: str = "explicit"
+    expr: str = ""
+    x_expr: str = ""
+    y_expr: str = ""
+    x_min: float | None = None
+    x_max: float | None = None
+    y_min: float | None = None
+    y_max: float | None = None
+    data_x: list[float] = field(default_factory=list)
+    data_y: list[float] = field(default_factory=list)
+    color: str = ""
+    label: str = ""
+    line_width: float = 2.0
+    line_style: str = "-"
+    visible: bool = True
+    cmap: str = "viridis"
+    alpha: float = 0.9
+    samples: int = 1200
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "LayerSpec | None":
+        if not isinstance(raw, dict):
+            return None
+        kind = str(raw.get("kind") or "explicit")
+        if kind not in LAYER_KINDS_2D + LAYER_KINDS_3D:
+            return None
+        layer = cls(
+            kind=kind,
+            expr=str(raw.get("expr") or ""),
+            x_expr=str(raw.get("x_expr") or ""),
+            y_expr=str(raw.get("y_expr") or ""),
+            x_min=_as_float(raw.get("x_min")),
+            x_max=_as_float(raw.get("x_max")),
+            y_min=_as_float(raw.get("y_min")),
+            y_max=_as_float(raw.get("y_max")),
+            data_x=_as_float_list(raw.get("data_x")),
+            data_y=_as_float_list(raw.get("data_y")),
+            color=str(raw.get("color") or ""),
+            label=str(raw.get("label") or ""),
+            line_width=_as_float(raw.get("line_width"), 2.0) or 2.0,
+            line_style=str(raw.get("line_style") or "-"),
+            visible=bool(raw.get("visible", True)),
+            cmap=str(raw.get("cmap") or "viridis"),
+            alpha=_as_float(raw.get("alpha"), 0.9) or 0.9,
+            samples=int(_as_float(raw.get("samples"), 1200) or 1200),
+        )
+        if layer.line_style not in LINE_STYLES:
+            layer.line_style = "-"
+        layer.line_width = min(max(layer.line_width, 0.5), 12.0)
+        layer.alpha = min(max(layer.alpha, 0.05), 1.0)
+        layer.samples = min(max(layer.samples, 100), 5000)
+        if layer.kind == "data" and len(layer.data_x) != len(layer.data_y):
+            layer.data_y = layer.data_y[: len(layer.data_x)]
+        return layer
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class PlotSpec:
+    id: str = field(default_factory=new_id)
+    title: str = "未命名图表"
+    dimension: str = "2d"
+    layers: list[LayerSpec] = field(default_factory=list)
+    view: list[float] | None = None
+    show_grid: bool = True
+    show_legend: bool = True
+    aspect: str = "auto"
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "PlotSpec | None":
+        if not isinstance(raw, dict):
+            return None
+        layers: list[LayerSpec] = []
+        for item in raw.get("layers") or []:
+            layer = LayerSpec.from_dict(item)
+            if layer is not None:
+                layers.append(layer)
+        dimension = str(raw.get("dimension") or "2d")
+        if dimension not in ("2d", "3d"):
+            dimension = "2d"
+        view = _as_float_list(raw.get("view"))
+        spec = cls(
+            id=str(raw.get("id") or new_id()),
+            title=str(raw.get("title") or "未命名图表"),
+            dimension=dimension,
+            layers=layers,
+            view=view or None,
+            show_grid=bool(raw.get("show_grid", True)),
+            show_legend=bool(raw.get("show_legend", True)),
+            aspect="equal" if raw.get("aspect") == "equal" else "auto",
+        )
+        return spec
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "dimension": self.dimension,
+            "layers": [layer.to_dict() for layer in self.layers],
+            "view": self.view,
+            "show_grid": self.show_grid,
+            "show_legend": self.show_legend,
+            "aspect": self.aspect,
+        }
+
+    def summary(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "dimension": self.dimension,
+            "layer_count": len(self.layers),
+        }
+
+
+def default_layer(kind: str, dimension: str = "2d") -> LayerSpec:
+    if kind == "explicit":
+        return LayerSpec(kind="explicit", expr="sin(x)", x_min=-10, x_max=10)
+    if kind == "parametric":
+        return LayerSpec(
+            kind="parametric",
+            x_expr="cos(t)",
+            y_expr="sin(t)",
+            x_min=0,
+            x_max=TWO_PI,
+        )
+    if kind == "polar":
+        return LayerSpec(
+            kind="polar", expr="1 + cos(theta)", x_min=0, x_max=TWO_PI
+        )
+    if kind == "implicit":
+        return LayerSpec(
+            kind="implicit",
+            expr="x^2 + y^2 - 1",
+            x_min=-2,
+            x_max=2,
+            y_min=-2,
+            y_max=2,
+        )
+    if kind == "data":
+        return LayerSpec(
+            kind="data",
+            data_x=[0, 1, 2, 3, 4],
+            data_y=[0, 1, 4, 9, 16],
+        )
+    if kind == "surface":
+        return LayerSpec(
+            kind="surface",
+            expr="sin(x) * cos(y)",
+            x_min=-5,
+            x_max=5,
+            y_min=-5,
+            y_max=5,
+            cmap="viridis",
+            alpha=0.9,
+        )
+    return LayerSpec(kind=kind)
+
+
+def layer_label(layer: LayerSpec, index: int = 0) -> str:
+    if layer.label:
+        return layer.label[:80]
+    kind = layer.kind
+    if kind == "explicit":
+        text = f"y = {layer.expr}"
+    elif kind == "parametric":
+        text = f"({layer.x_expr}, {layer.y_expr})"
+    elif kind == "polar":
+        text = f"r = {layer.expr}"
+    elif kind == "implicit":
+        text = f"{layer.expr} = 0"
+    elif kind == "data":
+        text = f"数据 {index + 1}"
+    elif kind == "surface":
+        text = f"z = {layer.expr}"
+    else:
+        text = kind
+    return text[:80]
