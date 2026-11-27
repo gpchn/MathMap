@@ -104,6 +104,20 @@ window.MathMapPlot = (() => {
       .catch(reportError);
   }
 
+  function thumbnail() {
+    if (!current) return;
+    Plotly.toImage(gd, {
+      format: 'png',
+      width: 720,
+      height: 450,
+      scale: 1.5
+    })
+      .then((url) => {
+        if (bridge && bridge.exportReady) bridge.exportReady('thumb', url);
+      })
+      .catch(reportError);
+  }
+
   function resize() {
     try {
       Plotly.Plots.resize(gd);
@@ -137,5 +151,5 @@ window.MathMapPlot = (() => {
   window.addEventListener('resize', resize);
   connect();
 
-  return { setSpec, resetView, toImage, resize };
+  return { setSpec, resetView, toImage, thumbnail, resize };
 })();

@@ -16,6 +16,7 @@ CHAT_HTML = ASSETS_DIR / "chat.html"
 
 class ChatView(QWebEngineView):
     example_clicked = Signal(str)
+    plot_clicked = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -39,6 +40,12 @@ class ChatView(QWebEngineView):
         self.load(QUrl.fromLocalFile(str(CHAT_HTML)))
 
     def _on_title_changed(self, title: str) -> None:
+        if title.startswith("MATHMAP_PLOT:"):
+            plot_id = title[len("MATHMAP_PLOT:") :].strip()
+            if plot_id:
+                self.plot_clicked.emit(plot_id)
+            self.run_js("document.title = 'MathMap';")
+            return
         prefix = "MATHMAP_EXAMPLE:"
         if not title.startswith(prefix):
             return
@@ -74,6 +81,22 @@ class ChatView(QWebEngineView):
     def render_transcript(self, entries: list[dict]) -> None:
         self.run_js(
             f"window.MathMap && window.MathMap.renderTranscript({self._json(entries)});"
+        )
+
+    def add_figure(
+        self, plot_id: str, title: str, dimension: str, thumb: str = ""
+    ) -> None:
+        self.run_js(
+            "window.MathMap && window.MathMap.addFigure("
+            f"{self._json({'plot_id': plot_id, 'title': title, 'dimension': dimension, 'thumb': thumb})}"
+            ");"
+        )
+
+    def update_figure(self, plot_id: str, thumb: str, title: str = "") -> None:
+        self.run_js(
+            "window.MathMap && window.MathMap.updateFigure("
+            f"{self._json(plot_id)}, {self._json(thumb)}, {self._json(title)}"
+            ");"
         )
 
     def add_user(self, content: str) -> None:

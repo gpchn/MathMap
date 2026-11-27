@@ -13,9 +13,11 @@ import numpy as np
 import sympy as sp
 from contourpy import contour_generator
 
+from .annotations import derive_annotations
 from .colors import is_color_like
 from .math_tools.common import parse_math
 from .plotspec import PLOT_COLORS, LayerSpec, PlotSpec, layer_label
+from .sampling import adaptive_sample, display_limits
 
 
 class PlotDataError(Exception):
@@ -214,8 +216,13 @@ def _trace_explicit(layer: LayerSpec, index: int) -> dict:
     if lo >= hi:
         raise PlotDataError("x 范围无效")
     samples = min(max(int(layer.samples or 1200), 100), 4000)
-    x = np.linspace(lo, hi, samples)
-    y = _clean_y(_eval_1d(expr, var, x))
+    x, y = adaptive_sample(
+        lambda values: _eval_1d(expr, var, values),
+        lo,
+        hi,
+        base_samples=max(240, samples // 2),
+        max_points=min(samples, 4000),
+    )
     xs, ys = _segmented_xy(x, y)
     return _base_trace(layer, index, mode="lines", x=xs, y=ys)
 
@@ -375,7 +382,42 @@ def _trace_for_layer(layer: LayerSpec, index: int) -> dict:
     raise PlotDataError(f"不支持的图层类型：{layer.kind}")
 
 
-def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
+ANNOTATION_COLORS = {
+    "zeros": "#2563eb",
+    "extrema": "#ea580c",
+    "intersections": "#16a34a",
+}
+
+
+def _annotation_trace(points: list[dict]) -> dict:
+    return {
+        "type": "scatter",
+        "mode": "markers",
+        "x": [point["x"] for point in points],
+        "y": [point["y"] for point in points],
+        "marker": {
+            "size": 7,
+            "color": [
+                ANNOTATION_COLORS.get(str(point.get("source")), "#2563eb")
+                for point in points
+            ],
+            "line": {"width": 1.2, "color": "#ffffff"},
+        },
+        "customdata": [str(point.get("label") or "关键点") for point in points],
+        "hovertemplate": (
+            "%{customdata}<br>x = %{x:.6g}<br>y = %{y:.6g}<extra></extra>"
+        ),
+        "name": "关键点",
+        "showlegend": False,
+    }
+
+
+def _layout(
+    spec: PlotSpec,
+    is_3d: bool,
+    has_data: bool,
+    y_limits: tuple[float, float] | None = None,
+) -> dict:
     layout: dict[str, Any] = {
         "paper_bgcolor": "#ffffff",
         "plot_bgcolor": "#ffffff",
@@ -505,6 +547,11 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
             yaxis["autorange"] = False
         else:
             yaxis["autorange"] = True
+
+    if not view and y_limits is not None:
+        yaxis["range"] = [y_limits[0], y_limits[1]]
+        yaxis["autorange"] = False
+
     if spec.aspect == "equal":
         yaxis["scaleanchor"] = "x"
         yaxis["scaleratio"] = 1
@@ -543,6 +590,8 @@ def build_figure(spec: PlotSpec) -> tuple[dict, list[str]]:
     data: list[dict] = []
     errors: list[str] = []
     surface_seen = False
+    explicit_y: list[float] = []
+    visible_layers = [layer for layer in spec.layers if layer.visible]
     for index, layer in enumerate(spec.layers):
         if not layer.visible:
             continue
@@ -554,12 +603,41 @@ def build_figure(spec: PlotSpec) -> tuple[dict, list[str]]:
                 data.append(trace)
                 surface_seen = True
             else:
-                data.append(_trace_for_layer(layer, index))
+                trace = _trace_for_layer(layer, index)
+                data.append(trace)
+                if layer.kind == "explicit":
+                    explicit_y.extend(
+                        value for value in trace["y"] if value is not None
+                    )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"图层 {index + 1}（{layer_label(layer, index)}）：{exc}")
+
+    if not is_3d and data and spec.annotate:
+        points = derive_annotations(spec)
+        if points and explicit_y:
+            low = min(explicit_y)
+            high = max(explicit_y)
+            pad = max((high - low) * 1e-6, 1e-9)
+            points = [
+                point
+                for point in points
+                if low - pad <= point["y"] <= high + pad
+            ]
+        if points:
+            data.append(_annotation_trace(points))
+
+    y_limits = None
+    if (
+        not is_3d
+        and visible_layers
+        and all(layer.kind == "explicit" for layer in visible_layers)
+        and explicit_y
+    ):
+        y_limits = display_limits(np.asarray(explicit_y, dtype=float))
+
     figure = {
         "data": data,
-        "layout": _layout(spec, is_3d, bool(data)),
+        "layout": _layout(spec, is_3d, bool(data), y_limits),
         "config": _config(is_3d),
     }
     return figure, errors

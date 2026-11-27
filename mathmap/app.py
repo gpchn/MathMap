@@ -171,16 +171,6 @@ QToolButton#layerToolButton {
     font-weight: 600;
 }
 QToolButton#layerToolButton:hover { background: $hover; border-color: $borderStrong; }
-QToolButton#newPlotButton {
-    background: transparent;
-    color: $accent;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    font-size: 15px;
-    font-weight: 700;
-    padding: 1px 8px;
-}
-QToolButton#newPlotButton:hover { background: $accentSoft; border-color: $border; }
 QToolButton#sessionMenuButton {
     color: $muted;
     font-size: 16px;
@@ -188,15 +178,6 @@ QToolButton#sessionMenuButton {
     padding: 0 7px;
 }
 QToolButton#sessionMenuButton:hover { color: $text; background: $hover; border-color: $border; }
-QToolButton#tabCloseButton {
-    border: 0;
-    border-radius: 4px;
-    color: $muted;
-    font-size: 14px;
-    padding: 0;
-}
-QToolButton#tabCloseButton:hover { background: $dangerSoft; color: $danger; }
-
 QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     background: $inputBg;
     color: $text;
@@ -231,31 +212,6 @@ QComboBox QAbstractItemView {
 }
 QComboBox QAbstractItemView::item { min-height: 24px; padding: 2px 6px; }
 
-QTabWidget#plotTabs::pane {
-    border: 1px solid $border;
-    background: $panel;
-    border-radius: 8px;
-    top: -1px;
-}
-QTabWidget#plotTabs QTabBar::tab {
-    background: transparent;
-    color: $muted;
-    border: 1px solid transparent;
-    border-bottom: none;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    padding: 7px 8px 7px 13px;
-    margin-right: 2px;
-    min-width: 90px;
-}
-QTabWidget#plotTabs QTabBar::tab:selected {
-    background: $panel;
-    color: $text;
-    border-color: $border;
-    font-weight: 600;
-}
-QTabWidget#plotTabs QTabBar::tab:hover { color: $text; background: $hover; }
-
 QListWidget#layerList {
     background: $panel;
     border: 1px solid $border;
@@ -270,9 +226,6 @@ QListWidget#layerList::item:hover { background: $hover; }
 QWidget#layerPanel { background: $panel; border-right: 1px solid $border; }
 QWidget#plotHeader { background: $panel; border-bottom: 1px solid $border; }
 QWidget#plotFooter { background: $panel; border-top: 1px solid $border; }
-QWidget#layerEditor { background: $panel; }
-QScrollArea#layerEditorScroll { background: $panel; border: 0; }
-QWidget#layerForm { background: $panel; }
 QWidget#inputPanel { background: $panel; border-top: 1px solid $border; }
 QWidget#plotEmpty { background: $bg; }
 

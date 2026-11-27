@@ -22,7 +22,9 @@ def test_explicit_layer():
     trace = figure["data"][0]
     assert trace["type"] == "scatter"
     assert trace["mode"] == "lines"
-    assert len(trace["x"]) == 1200
+    assert len(trace["x"]) >= 300
+    assert trace["x"][0] == -10.0
+    assert trace["x"][-1] == 10.0
     assert all(y is None or isinstance(y, float) for y in trace["y"])
 
 
@@ -49,6 +51,41 @@ def test_implicit_layer_contour():
         if x is None:
             continue
         assert x**2 + y**2 == pytest.approx(1.0, abs=0.05)
+
+
+def test_tan_is_not_flattened_by_poles():
+    spec = PlotSpec(
+        layers=[LayerSpec(kind="explicit", expr="tan(x)", x_min=-10, x_max=10)]
+    )
+    figure = _figure(spec)
+    y = figure["data"][0]["y"]
+    finite = [value for value in y if value is not None]
+    assert None in y
+    assert max(abs(value) for value in finite) < 100
+
+
+def test_explicit_annotations_mark_points():
+    spec = PlotSpec(
+        layers=[
+            LayerSpec(kind="explicit", expr="sin(x)", x_min=-10, x_max=10),
+            LayerSpec(kind="explicit", expr="cos(x)", x_min=-10, x_max=10),
+        ]
+    )
+    figure = _figure(spec)
+    points = figure["data"][-1]
+    assert points["mode"] == "markers"
+    assert len(points["x"]) > 0
+    labels = set(points["customdata"])
+    assert "零点" in labels or "交点" in labels
+
+
+def test_annotations_can_be_disabled():
+    spec = PlotSpec(
+        layers=[default_layer("explicit")],
+        annotate=False,
+    )
+    figure = _figure(spec)
+    assert len(figure["data"]) == 1
 
 
 def test_data_layer():

@@ -48,6 +48,7 @@ class PlotWebView(QWebEngineView):
     """单个 Plotly 画布。Python 只负责推送 figure 数据，交互由 Plotly 完成。"""
 
     export_ready = Signal(str, str)
+    thumbnail_ready = Signal(str)
     render_error = Signal(str)
 
     def __init__(self, parent=None):
@@ -77,7 +78,7 @@ class PlotWebView(QWebEngineView):
         self.setMinimumSize(360, 260)
 
         self._bridge.ready.connect(self._on_ready)
-        self._bridge.export_ready.connect(self.export_ready)
+        self._bridge.export_ready.connect(self._on_export)
         self._bridge.render_error.connect(self.render_error)
         self.loadFinished.connect(self._on_load_finished)
         self.load(QUrl.fromLocalFile(str(PLOT_HTML)))
@@ -127,11 +128,20 @@ class PlotWebView(QWebEngineView):
         else:
             self._pending_scripts.append(script)
 
+    def _on_export(self, fmt: str, data_url: str) -> None:
+        if fmt == "thumb":
+            self.thumbnail_ready.emit(data_url)
+        else:
+            self.export_ready.emit(fmt, data_url)
+
     def export_image(self, fmt: str) -> None:
         self.run_script(
             "window.MathMapPlot && window.MathMapPlot.toImage("
             f"{json.dumps(fmt)}, 2);"
         )
+
+    def thumbnail(self) -> None:
+        self.run_script("window.MathMapPlot && window.MathMapPlot.thumbnail();")
 
     def reset_view(self) -> None:
         self.run_script("window.MathMapPlot && window.MathMapPlot.resetView();")
@@ -144,6 +154,7 @@ class PlotWidget(QWidget):
     """PlotTab 使用的画布容器。首次可见时才创建 QWebEngineView，避免隐藏标签占用内存。"""
 
     export_ready = Signal(str, str)
+    thumbnail_ready = Signal(str)
     render_error = Signal(str)
 
     def __init__(self, parent=None):
@@ -159,6 +170,7 @@ class PlotWidget(QWidget):
         if self._view is None:
             self._view = PlotWebView(self)
             self._view.export_ready.connect(self.export_ready)
+            self._view.thumbnail_ready.connect(self.thumbnail_ready)
             self._view.render_error.connect(self.render_error)
             self._layout.addWidget(self._view, 1)
             if self._pending_scripts:
@@ -187,6 +199,9 @@ class PlotWidget(QWidget):
 
     def export_image(self, fmt: str) -> None:
         self._ensure_view().export_image(fmt)
+
+    def thumbnail(self) -> None:
+        self._ensure_view().thumbnail()
 
     def refresh(self) -> None:
         if self._view is not None:

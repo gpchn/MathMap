@@ -2,7 +2,7 @@
 
 MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问，Agent 调用符号计算、数值计算、线性代数、统计和绘图工具，右侧实时显示可交互的 2D / 3D 图像。
 
-- 界面：PySide6 桌面应用，聊天区 + 多标签绘图工作区，统一浅色主题
+- 界面：PySide6 桌面应用，聊天区 + 单画布绘图区，统一浅色主题
 - 模型：智谱 BigModel `GLM-4-Flash-250414`（OpenAI 兼容接口，原生 function calling）
 - 渲染：QWebEngine + KaTeX + marked + DOMPurify，支持 Markdown、行内 / 独立公式
 - 绘图：QWebEngine + Plotly 画布，支持缩放、平移、3D 旋转、PNG / SVG 导出
@@ -25,12 +25,13 @@ MathMap 是一个中文数学 AI 桌面助手：在左侧用自然语言提问�
 
 ### 绘图工作区
 
-- 层级：会话 → 图表（标签页）→ 图层；切换会话会整组切换对话与图表
-- 每个标签页是一块独立画布，2D 与 3D 标签可共存
-- 图层可添加、删除、上移、下移、显示 / 隐藏；参数由 Agent 或工具生成
+- 层级：会话 → 图 → 图层；右侧只有一块画布，图的历史入口在聊天里的图片卡片
+- 点击聊天卡片切换右侧图；同一张图追加/修改后，卡片原地刷新
+- 图层可添加、删除、显示 / 隐藏；参数由 Agent 或工具生成
 - 画布只读：不能拖动或修改图元，只支持缩放、平移、3D 旋转等查看操作
+- 显式函数默认标注零点、极值、交点：只画小圆点，悬停查看名称与坐标
+- 2D 使用自适应采样和断点检测，`tan(x)`、`1/x` 不会被渐近线尖峰压扁
 - 隐函数支持 `x^2 + y^2 = 1` 或 `x^2 + y^2 - 1` 写法，由 contourpy 提取等值线
-- Agent 可以新建图表，也可以用 `mode="append"` 向当前图表追加图层
 - 导出 PNG（2 倍分辨率）或 SVG（仅 2D）；界面与画布统一浅色，保证打印效果
 
 ### Python 沙箱
@@ -100,10 +101,10 @@ python main.py
 
 绘图区操作：
 
-- 右上角 `＋` 新建 2D / 3D 图表
-- 标签上的 `×` 关闭标签；右键标签可重命名、关闭其他标签
-- 图层列表下方 `＋` 添加图层；选中后出现 `－` / `↑` / `↓`
-- 画布只读：滚轮缩放、拖动平移，3D 图拖动旋转；不提供画面内编辑
+- 绘图结果会出现在聊天里的图片卡片；点击卡片切换到右侧画布
+- 同一张图追加曲线时，卡片和画布一起更新；新的讲解图会生成新卡片
+- 图层列表下方 `＋` 添加图层；选中后出现 `－`
+- 画布只读：滚轮缩放、拖动平移，3D 图拖动旋转；悬停可看关键点坐标
 - 顶部「导出」菜单选择 PNG / SVG（SVG 仅 2D）；另有重置视图、网格 / 图例 / 等比例
 
 ## 目录结构
@@ -123,12 +124,14 @@ mathmap/
   sandbox.py            Python 子进程管理
   sandbox_runner.py     子进程引导脚本
   sessions.py           多会话 JSON 存储
-  plotspec.py           图层 / 图表数据模型
+  plotspec.py           图 / 图层数据模型
   colors.py             CSS 颜色校验
-  plot_data.py          PlotSpec → Plotly 数据、采样、等值线
+  sampling.py           自适应采样、断点检测、稳健范围
+  annotations.py        零点 / 极值 / 交点推导
+  plot_data.py          PlotSpec → Plotly figure 适配层
   math_tools/           8 个工具的实现与注册表
   widgets/              主窗口、聊天、绘图、设置、确认框
-data/                   运行时自动创建：sessions、exports、tmp、preferences.json
+data/                   运行时自动创建：sessions、thumbnails、exports、tmp、preferences.json
 ```
 
 ## 实现说明
@@ -137,8 +140,9 @@ data/                   运行时自动创建：sessions、exports、tmp、prefe
 - 工具调用最多 8 轮；每轮流式输出，可随时停止。
 - 聊天区与 Agent 之间通过 Qt Signal 通信，网络与沙箱工作在线程中执行，界面保持响应。
 - 绘图规格（`PlotSpec`）是可 JSON 序列化的数据，会话保存时只存参数，恢复时重新渲染。
-- 表达式解析使用 sympy，并限制危险语法；绘图用 `lambdify` + numpy 采样，隐函数用 contourpy 提取等值线。
-- 画布是 QWebEngineView，Python 生成 Plotly figure 后经 QWebChannel 推送给前端；导出由 Plotly `toImage` 完成。
+- 表达式解析使用 sympy；2D 显式函数用自适应采样，断点处断开，隐函数用 contourpy 提取等值线。
+- 零点/极值/交点由 sympy 与数值求根推导，作为独立散点叠加到图上，不写入模型。
+- 画布是 QWebEngineView，Python 生成 Plotly figure 后经 QWebChannel 推送给前端；缩略图与导出由 Plotly `toImage` 完成。
 - Python 沙箱使用 `python -I` 独立进程，不导入应用代码。
 
 ## 常见问题

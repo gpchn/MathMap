@@ -301,7 +301,7 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "plot",
-            "description": "绘制 2D 图像：显式函数、参数曲线、极坐标、隐函数、数据点。默认新建标签页；追加时用 mode=append 并传当前 plot_id。",
+            "description": "绘制 2D 图像：显式函数、参数曲线、极坐标、隐函数、数据点。mode=new 新建并显示；在同一张图上追加时用 mode=append 并传当前 plot_id。显式函数会自动标注零点、极值、交点。",
             "parameters": _obj(
                 {
                     "title": {"type": "string", "description": "图表标题"},
@@ -320,6 +320,10 @@ TOOL_SCHEMAS: list[dict] = [
                     "show_grid": {"type": "boolean"},
                     "show_legend": {"type": "boolean"},
                     "aspect": {"type": "string", "enum": ["auto", "equal"]},
+                    "annotate": {
+                        "type": "boolean",
+                        "description": "是否自动标注零点/极值/交点，默认 true；图太密时可设为 false",
+                    },
                 },
                 ["layers"],
             ),
@@ -329,7 +333,7 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "plot3d",
-            "description": "绘制 3D 曲面 z=f(x,y)。默认新建标签页；追加时用 mode=append 并传当前 plot_id。",
+            "description": "绘制 3D 曲面 z=f(x,y)。mode=new 新建并显示；在同一张图上追加时用 mode=append 并传当前 plot_id。",
             "parameters": _obj(
                 {
                     "title": {"type": "string"},

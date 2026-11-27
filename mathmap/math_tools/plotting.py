@@ -279,6 +279,7 @@ def _build_plot(
         show_grid=bool(args.get("show_grid", True)),
         show_legend=bool(args.get("show_legend", True)),
         aspect="equal" if args.get("aspect") == "equal" else "auto",
+        annotate=bool(args.get("annotate", True)),
     )
     return spec, mode, plot_id
 

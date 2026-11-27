@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import threading
 import traceback
 
@@ -29,7 +30,7 @@ from PySide6.QtWidgets import (
 
 from ..agent import AgentRunner, transcript_entries
 from ..app import apply_theme
-from ..config import AppConfig, Preferences
+from ..config import DATA_DIR, AppConfig, Preferences
 from ..sessions import (
     DEFAULT_TITLE,
     Session,
@@ -251,7 +252,9 @@ class MainWindow(QMainWindow):
         self.settings_button.clicked.connect(self._open_settings)
         self.workspace.changed.connect(self._schedule_save)
         self.workspace.current_changed.connect(self._on_current_plot_changed)
+        self.workspace.figure_ready.connect(self._on_figure_ready)
         self.chat.example_clicked.connect(self._on_example)
+        self.chat.plot_clicked.connect(self.workspace.show_plot)
         self.python_requested.connect(
             self._on_python_requested, Qt.ConnectionType.QueuedConnection
         )
@@ -287,7 +290,7 @@ class MainWindow(QMainWindow):
 
     def _set_session(self, session: Session, initial: bool = False) -> None:
         self.session = session
-        self.chat.render_transcript(transcript_entries(session.messages))
+        self._render_transcript(session.messages)
         self.workspace.restore(session.plots, session.current_plot)
         self._refresh_session_combo(session.id)
         self.setWindowTitle(f"MathMap · {session.title}")
@@ -378,6 +381,15 @@ class MainWindow(QMainWindow):
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
+        for plot in self.session.plots:
+            plot_id = str(plot.get("id") or "")
+            if plot_id:
+                try:
+                    (DATA_DIR / "thumbnails" / f"{plot_id}.png").unlink(
+                        missing_ok=True
+                    )
+                except OSError:
+                    pass
         deleted_id = self.session.id
         delete_session(deleted_id)
         self.session = None
@@ -509,22 +521,53 @@ class MainWindow(QMainWindow):
         self._stream_created = False
 
     def _on_tool_started(self, call_id: str, name: str, args: str) -> None:
-        self.chat.add_tool(call_id, name, args)
+        if name not in {"plot", "plot3d"}:
+            self.chat.add_tool(call_id, name, args)
 
     def _on_tool_finished(self, call_id: str, name: str, ok: bool, summary: str) -> None:
+        if name in {"plot", "plot3d"}:
+            if not ok:
+                self.chat.add_error(summary or "绘图失败")
+            return
         self.chat.update_tool(call_id, ok, summary)
 
     def _on_plot_ready(self, payload: dict) -> None:
         tab = self.workspace.open_plot(payload)
         if tab is not None:
-            self._set_status(f"绘图已更新：{tab.spec.title}")
+            spec = tab.spec
+            self.chat.add_figure(
+                spec.id,
+                spec.title,
+                spec.dimension,
+                self._thumbnail_url(spec.id),
+            )
+            self._set_status(f"绘图已更新：{spec.title}")
             self._schedule_save()
+
+    def _thumbnail_url(self, plot_id: str) -> str:
+        path = DATA_DIR / "thumbnails" / f"{plot_id}.png"
+        try:
+            data = path.read_bytes()
+        except OSError:
+            return ""
+        return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+    def _render_transcript(self, messages: list) -> None:
+        entries = transcript_entries(messages)
+        for entry in entries:
+            if entry.get("type") == "figure":
+                entry["thumb"] = self._thumbnail_url(str(entry.get("plot_id") or ""))
+        self.chat.render_transcript(entries)
+
+    def _on_figure_ready(self, plot_id: str, data_url: str) -> None:
+        if plot_id and data_url:
+            self.chat.update_figure(plot_id, data_url)
 
     def _on_completed(self, messages: list, text: str) -> None:
         if self.session is not None:
             self.session.messages = list(messages)
         self._finalize_run()
-        self.chat.render_transcript(transcript_entries(messages))
+        self._render_transcript(messages)
         self._set_status("回答完成")
         self._persist_session_now()
 
@@ -532,7 +575,7 @@ class MainWindow(QMainWindow):
         if self.session is not None:
             self.session.messages = list(messages)
         self._finalize_run()
-        self.chat.render_transcript(transcript_entries(messages))
+        self._render_transcript(messages)
         self._set_status("已停止")
         self._persist_session_now()
 
@@ -540,7 +583,7 @@ class MainWindow(QMainWindow):
         if self.session is not None:
             self.session.messages = list(messages)
         self._finalize_run()
-        self.chat.render_transcript(transcript_entries(messages))
+        self._render_transcript(messages)
         self._set_status(f"调用失败：{message[:160]}")
         self._persist_session_now()
 

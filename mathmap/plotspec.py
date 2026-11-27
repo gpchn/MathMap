@@ -131,6 +131,7 @@ class PlotSpec:
     show_grid: bool = True
     show_legend: bool = True
     aspect: str = "auto"
+    annotate: bool = True
 
     @classmethod
     def from_dict(cls, raw: Any) -> "PlotSpec | None":
@@ -154,6 +155,7 @@ class PlotSpec:
             show_grid=bool(raw.get("show_grid", True)),
             show_legend=bool(raw.get("show_legend", True)),
             aspect="equal" if raw.get("aspect") == "equal" else "auto",
+            annotate=bool(raw.get("annotate", True)),
         )
         return spec
 
@@ -167,6 +169,7 @@ class PlotSpec:
             "show_grid": self.show_grid,
             "show_legend": self.show_legend,
             "aspect": self.aspect,
+            "annotate": self.annotate,
         }
 
     def summary(self) -> dict:

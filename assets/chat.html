@@ -200,6 +200,39 @@ body {
 .tool-result > :first-child { margin-top: 0; }
 .tool-result > :last-child { margin-bottom: 0; }
 
+.figure-card {
+  margin-left: 42px;
+  max-width: 480px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: border-color .15s, transform .15s;
+}
+.figure-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.figure-image { background: #ffffff; min-height: 120px; }
+.figure-image img { display: block; width: 100%; max-height: 300px; object-fit: contain; }
+.figure-image.empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 170px; color: var(--muted); font-family: Georgia, serif; font-size: 34px;
+}
+.figure-image.empty img { display: none; }
+.figure-meta {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-top: 1px solid var(--border);
+}
+.figure-title {
+  font-size: 12.5px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.figure-dim {
+  font-size: 10.5px; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 5px; padding: 0 5px;
+}
+.figure-open { margin-left: auto; color: var(--accent); font-size: 12px; }
+
 .error-card {
   margin-left: 42px;
   background: var(--red-soft);
@@ -287,6 +320,7 @@ window.MathMap = (() => {
   const emptyEl = document.getElementById('empty');
   const assistantMap = new Map();
   const toolMap = new Map();
+  const figureMap = new Map();
   let counter = 0;
 
   marked.setOptions({ gfm: true, breaks: true });
@@ -497,6 +531,77 @@ window.MathMap = (() => {
     if (stick) scrollToBottom(true);
   }
 
+  function makeFigure(entry) {
+    const plotId = String(entry.plot_id || '');
+    if (!plotId) return null;
+    const card = document.createElement('div');
+    card.className = 'figure-card';
+    card.dataset.plotId = plotId;
+
+    const imageWrap = document.createElement('div');
+    imageWrap.className = 'figure-image';
+    const image = document.createElement('img');
+    image.alt = entry.title || '图像';
+    if (entry.thumb) {
+      image.src = entry.thumb;
+    } else {
+      imageWrap.classList.add('empty');
+      imageWrap.textContent = '∑';
+    }
+    imageWrap.appendChild(image);
+
+    const meta = document.createElement('div');
+    meta.className = 'figure-meta';
+    const title = document.createElement('span');
+    title.className = 'figure-title';
+    title.textContent = entry.title || '图像';
+    const dim = document.createElement('span');
+    dim.className = 'figure-dim';
+    dim.textContent = entry.dimension === '3d' ? '3D' : '2D';
+    const open = document.createElement('span');
+    open.className = 'figure-open';
+    open.textContent = '在画布中打开';
+    meta.appendChild(title);
+    meta.appendChild(dim);
+    meta.appendChild(open);
+
+    card.appendChild(imageWrap);
+    card.appendChild(meta);
+    card.addEventListener('click', () => {
+      document.title = 'MATHMAP_PLOT:' + plotId;
+    });
+    messagesEl.appendChild(card);
+    figureMap.set(plotId, { card, imageWrap, image, title });
+    updateEmpty();
+    return card;
+  }
+
+  function addFigure(entry) {
+    const plotId = String((entry && entry.plot_id) || '');
+    if (!plotId) return;
+    const existing = figureMap.get(plotId);
+    if (existing) {
+      updateFigure(plotId, entry.thumb || '', entry.title);
+      if (entry.title) existing.title.textContent = entry.title;
+      return;
+    }
+    makeFigure(entry);
+    scrollToBottom(true);
+  }
+
+  function updateFigure(plotId, thumb, title) {
+    const item = figureMap.get(String(plotId));
+    if (!item) return;
+    if (title) item.title.textContent = title;
+    if (!thumb) return;
+    const stick = nearBottom();
+    item.image.src = thumb;
+    item.imageWrap.classList.remove('empty');
+    item.imageWrap.textContent = '';
+    item.imageWrap.appendChild(item.image);
+    if (stick) scrollToBottom(true);
+  }
+
   function addError(text) {
     const card = document.createElement('div');
     card.className = 'error-card';
@@ -513,6 +618,7 @@ window.MathMap = (() => {
     messagesEl.innerHTML = '';
     assistantMap.clear();
     toolMap.clear();
+    figureMap.clear();
     (entries || []).forEach((entry) => {
       if (!entry || typeof entry !== 'object') return;
       if (entry.type === 'user') {
@@ -524,6 +630,8 @@ window.MathMap = (() => {
         const id = entry.id || `tool-${counter++}`;
         makeTool(id, entry.name, entry.args);
         updateTool(id, !!entry.ok, entry.summary);
+      } else if (entry.type === 'figure') {
+        makeFigure(entry);
       } else if (entry.type === 'error') {
         addError(entry.content);
       }
@@ -536,6 +644,7 @@ window.MathMap = (() => {
     messagesEl.innerHTML = '';
     assistantMap.clear();
     toolMap.clear();
+    figureMap.clear();
     updateEmpty();
     scrollEl.scrollTop = 0;
   }
@@ -552,6 +661,8 @@ window.MathMap = (() => {
     finishAssistant,
     addTool,
     updateTool,
+    addFigure,
+    updateFigure,
     addError,
     renderTranscript,
     clear,

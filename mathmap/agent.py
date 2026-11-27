@@ -33,13 +33,13 @@ SYSTEM_PROMPT = """你是 MathMap，一个运行在桌面软件中的中文数�
 2. 解方程、微积分、化简、矩阵、统计优先使用专用工具；只有专用工具确实无法完成时才用 python。
 3. 2D 绘图用 plot，3D 用 plot3d；不要在 python 里画图。一次可以传多个 layers 做对比。
 4. 表达式语法：^ 表示幂，* 表示乘；角度一律用弧度。显式函数只写右侧，如 sin(x)；参数方程用 x_expr/y_expr，变量是 t；极坐标用 expr，变量是 theta；隐函数用 expr，变量是 x 和 y。
-5. 如果用户要求“在同一张图上 / 追加 / 叠加”，plot 或 plot3d 使用 mode="append" 并传当前 plot_id；否则用 mode="new"。
+5. 右侧只有一块画布：在“同一张图上 / 追加 / 叠加”时用 mode="append" 并传当前 plot_id；新的图用 mode="new"，旧图仍保留在聊天卡片里。
 6. 工具报错时，阅读错误信息，修正参数后重试；不要重复同样的错误。工具返回的 JSON 是事实来源，不要编造结果。
 7. 回答用中文，结论先行，然后给出关键步骤或推导；行内公式用 $...$，独立公式用 $$...$$。详细但不要啰嗦。
 8. 信息不足或题目有歧义时，先说明你的假设再继续；必要时在最后请用户确认。
-9. 绘图后要用文字说明图像的关键特征（交点、极值、周期、渐近线等），不要只说“见图”。
+9. 绘图后要用文字说明图像的关键特征（零点、极值、交点、周期、渐近线等）；零点/极值/交点会自动标在图上，不要只说“见图”。
 10. 不要输出工具调用的原始 JSON，除非用户明确要求；不要声称执行了没有调用的工具。
-11. 只使用下方“当前绘图区”列出的 plot_id，不要编造 id。
+11. 追加图层时只使用下方“当前图”列出的 plot_id，不要编造 id。
 12. 如果用户只是闲聊或问概念，可以直接回答，不必强行调用工具。
 """
 
@@ -56,13 +56,13 @@ def build_system_prompt(ui_context: dict | None) -> str:
             )
         if current:
             lines.append(
-                f"当前选中的标签：id={current.get('id')}，标题《{current.get('title')}》，"
+                f"当前图：id={current.get('id')}，标题《{current.get('title')}》，"
                 f"类型 {current.get('dimension')}。"
             )
         else:
-            lines.append("当前没有选中的标签。")
+            lines.append("当前没有打开的图。")
     else:
-        lines.append("当前没有绘图标签；调用 plot/plot3d 会新建标签。")
+        lines.append("当前没有图；调用 plot/plot3d 会新建并显示。")
     return "\n".join(lines)
 
 
@@ -91,6 +91,38 @@ def transcript_entries(messages: list[dict]) -> list[dict]:
                 summary = display.get("summary")
                 if not summary and result is not None:
                     summary = str(result.get("content") or "")[:600]
+
+                plot_info = display.get("plot")
+                if not isinstance(plot_info, dict):
+                    try:
+                        payload = json.loads(str((result or {}).get("content") or "{}"))
+                    except (TypeError, ValueError):
+                        payload = {}
+                    if (
+                        isinstance(payload, dict)
+                        and payload.get("type") in {"plot", "plot3d"}
+                        and payload.get("plot_id")
+                    ):
+                        plot_info = {
+                            "id": str(payload.get("plot_id")),
+                            "title": str(payload.get("title") or "图像"),
+                            "dimension": "3d"
+                            if payload.get("type") == "plot3d"
+                            else "2d",
+                        }
+                if isinstance(plot_info, dict) and plot_info.get("id"):
+                    entries.append(
+                        {
+                            "type": "figure",
+                            "plot_id": str(plot_info["id"]),
+                            "title": str(plot_info.get("title") or "图像"),
+                            "dimension": "3d"
+                            if plot_info.get("dimension") == "3d"
+                            else "2d",
+                        }
+                    )
+                    continue
+
                 entries.append(
                     {
                         "type": "tool",
@@ -283,19 +315,26 @@ class AgentRunner(QObject):
                     self.tool_finished.emit(
                         call_id, name, outcome.ok, outcome.summary
                     )
+                    display = {"ok": outcome.ok, "summary": outcome.summary}
                     if outcome.plot:
                         self._apply_plot_context(outcome.plot)
                         self.plot_ready.emit(outcome.plot)
+                        spec = outcome.plot.get("spec") or {}
+                        if isinstance(spec, dict) and spec.get("id"):
+                            display["plot"] = {
+                                "id": str(spec.get("id")),
+                                "title": str(spec.get("title") or "图像"),
+                                "dimension": "3d"
+                                if spec.get("dimension") == "3d"
+                                else "2d",
+                            }
                     self.messages.append(
                         {
                             "role": "tool",
                             "tool_call_id": call_id,
                             "name": name,
                             "content": outcome.model_content(),
-                            "display": {
-                                "ok": outcome.ok,
-                                "summary": outcome.summary,
-                            },
+                            "display": display,
                         }
                     )
                     if self._cancel.is_set():

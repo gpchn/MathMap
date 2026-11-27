@@ -64,6 +64,7 @@ def _decode_data_url(url: str) -> bytes:
 class PlotTab(QWidget):
     changed = Signal()
     title_changed = Signal(str)
+    figure_ready = Signal(str, str)
 
     def __init__(self, spec: PlotSpec | None = None, parent=None):
         super().__init__(parent)
@@ -71,6 +72,7 @@ class PlotTab(QWidget):
         self._updating_list = False
         self._needs_render = True
         self._pending_export: tuple[str, str] | None = None
+        self._thumb_queue: list[str] = []
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.setInterval(40)
@@ -202,6 +204,7 @@ class PlotTab(QWidget):
 
         self.plot_widget = PlotWidget()
         self.plot_widget.export_ready.connect(self._on_export_ready)
+        self.plot_widget.thumbnail_ready.connect(self._on_thumbnail)
         self.plot_widget.render_error.connect(self._on_render_error)
         body.addWidget(self.plot_widget)
         body.setSizes([180, 760])
@@ -379,6 +382,30 @@ class PlotTab(QWidget):
             self._set_status("⚠ " + "；".join(errors[:2]), True)
         else:
             self._set_status("")
+            if self.spec.layers:
+                plot_id = self.spec.id
+                QTimer.singleShot(
+                    600, lambda: self._capture_thumbnail(plot_id)
+                )
+
+    def _capture_thumbnail(self, plot_id: str) -> None:
+        if plot_id != self.spec.id or not self.isVisible() or not self.spec.layers:
+            return
+        self._thumb_queue.append(plot_id)
+        self.plot_widget.thumbnail()
+
+    def _on_thumbnail(self, data_url: str) -> None:
+        plot_id = self._thumb_queue.pop(0) if self._thumb_queue else self.spec.id
+        if not data_url or not plot_id:
+            return
+        try:
+            data = _decode_data_url(data_url)
+            target = DATA_DIR / "thumbnails"
+            target.mkdir(parents=True, exist_ok=True)
+            (target / f"{plot_id}.png").write_bytes(data)
+        except Exception:  # noqa: BLE001
+            return
+        self.figure_ready.emit(plot_id, data_url)
 
     def refresh_canvas(self) -> None:
         if self._needs_render:
@@ -399,6 +426,7 @@ class PlotTab(QWidget):
         style.polish(self.status_label)
 
     def _on_render_error(self, message: str) -> None:
+        self._thumb_queue.clear()
         self._set_status("⚠ " + message, True)
 
     # ---------------------------------------------------------------- export
