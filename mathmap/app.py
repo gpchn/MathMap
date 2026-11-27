@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from string import Template
 
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -18,29 +19,34 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication
 
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+LOGO_PATH = ASSETS_DIR / "logo.png"
+
 LIGHT = {
-    "bg": "#f4f6fb",
+    "bg": "#faf5ff",
     "panel": "#ffffff",
-    "panel2": "#f8fafc",
-    "text": "#1f2937",
-    "muted": "#6b7280",
-    "border": "#e5e7eb",
-    "borderStrong": "#d1d5db",
-    "accent": "#2563eb",
-    "accentHover": "#1d4ed8",
-    "accentSoft": "#dbeafe",
-    "accentText": "#1e3a8a",
+    "panel2": "#f7f3ff",
+    "text": "#1e1b4b",
+    "muted": "#5b5876",
+    "border": "#e7e0fb",
+    "borderStrong": "#cbbff7",
+    "accent": "#7c3aed",
+    "accentHover": "#6d28d9",
+    "accentSoft": "#ede9fe",
+    "accentText": "#5b21b6",
+    "cyan": "#0891b2",
+    "cyanSoft": "#cffafe",
     "danger": "#dc2626",
     "dangerSoft": "#fef2f2",
     "dangerBorder": "#fecaca",
-    "success": "#16a34a",
+    "success": "#0f766e",
     "inputBg": "#ffffff",
-    "hover": "#f3f4f6",
-    "pressed": "#e5e7eb",
-    "selection": "#2563eb",
+    "hover": "#f7f3ff",
+    "pressed": "#ede9fe",
+    "selection": "#7c3aed",
     "selectionText": "#ffffff",
-    "tooltipBg": "#1f2937",
-    "tooltipText": "#f9fafb",
+    "tooltipBg": "#1e1b4b",
+    "tooltipText": "#f8fafc",
 }
 
 STYLESHEET = Template(
@@ -52,13 +58,34 @@ QWidget {
 }
 QMainWindow, QDialog { background: $bg; }
 QWidget#centralWidget { background: $bg; }
-QWidget#chatPanel { background: $bg; }
 QWidget#mainToolbar {
     background: $panel;
     border-bottom: 1px solid $border;
 }
-QLabel#appTitle { font-size: 20px; font-weight: 700; color: $accent; letter-spacing: .2px; }
-QLabel#mutedLabel { color: $muted; font-size: 11px; }
+QWidget#chatPanel {
+    background: $panel;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QWidget#plotCard {
+    background: $panel;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QFrame#sessionGroup {
+    background: $panel2;
+    border: 1px solid $border;
+    border-radius: 9px;
+}
+QComboBox#sessionCombo {
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+QComboBox#sessionCombo:hover { background: $hover; }
+QLabel#appTitle { font-size: 19px; font-weight: 700; color: $text; letter-spacing: .2px; }
+QLabel#mutedLabel { color: $muted; font-size: 12px; }
 QLabel#panelTitle { font-weight: 600; }
 QFrame#vSep { background: $border; min-width: 1px; max-width: 1px; }
 QLabel#countBadge {
@@ -69,14 +96,6 @@ QLabel#countBadge {
     font-size: 11px;
     min-width: 18px;
     padding: 0 4px;
-}
-QLabel#emptyLogo {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $accent, stop:1 #7c3aed);
-    color: #ffffff;
-    border-radius: 16px;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 30px;
-    font-weight: 700;
 }
 QFrame#emptyCard {
     background: $panel;
@@ -117,8 +136,8 @@ QLabel#emptyHint { color: $muted; }
 QPushButton {
     background: $panel;
     color: $text;
-    border: 1px solid $borderStrong;
-    border-radius: 7px;
+    border: 1px solid $border;
+    border-radius: 8px;
     padding: 5px 12px;
     min-height: 18px;
     font-weight: 500;
@@ -181,8 +200,8 @@ QToolButton#sessionMenuButton:hover { color: $text; background: $hover; border-c
 QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     background: $inputBg;
     color: $text;
-    border: 1px solid $borderStrong;
-    border-radius: 7px;
+    border: 1px solid $border;
+    border-radius: 8px;
     padding: 4px 8px;
     selection-background-color: $selection;
     selection-color: $selectionText;
@@ -191,7 +210,14 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus,
 QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid $accent; }
 QLineEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled,
 QSpinBox:disabled, QDoubleSpinBox:disabled { color: $muted; background: $panel2; }
-QPlainTextEdit#chatInput { padding: 8px 10px; font-size: 14px; }
+QPlainTextEdit#chatInput {
+    background: $panel2;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 14px;
+}
+QPlainTextEdit#chatInput:focus { background: $inputBg; border-color: $accent; }
 QLineEdit#plotTitle {
     background: transparent;
     border: 1px solid transparent;
@@ -213,24 +239,30 @@ QComboBox QAbstractItemView {
 QComboBox QAbstractItemView::item { min-height: 24px; padding: 2px 6px; }
 
 QListWidget#layerList {
-    background: $panel;
-    border: 1px solid $border;
-    border-radius: 8px;
-    padding: 3px;
+    background: transparent;
+    border: 0;
+    padding: 2px;
     outline: 0;
 }
-QListWidget#layerList::item { padding: 6px 7px; margin: 1px 2px; border-radius: 6px; color: $text; }
+QListWidget#layerList::item {
+    background: $panel;
+    border: 1px solid $border;
+    border-radius: 7px;
+    padding: 6px 7px;
+    margin: 2px 1px;
+    color: $text;
+}
 QListWidget#layerList::item:selected { background: $accentSoft; color: $accentText; font-weight: 600; }
 QListWidget#layerList::item:hover { background: $hover; }
 
-QWidget#layerPanel { background: $panel; border-right: 1px solid $border; }
+QWidget#layerPanel { background: $panel2; border-right: 1px solid $border; }
 QWidget#plotHeader { background: $panel; border-bottom: 1px solid $border; }
 QWidget#plotFooter { background: $panel; border-top: 1px solid $border; }
-QWidget#inputPanel { background: $panel; border-top: 1px solid $border; }
-QWidget#plotEmpty { background: $bg; }
+QWidget#inputPanel { background: transparent; border-top: 1px solid $border; }
+QWidget#plotEmpty { background: transparent; }
 
-QSplitter::handle { background: $border; }
-QSplitter::handle:hover { background: $accent; }
+QSplitter::handle { background: transparent; }
+QSplitter::handle:hover { background: transparent; }
 
 QMenu {
     background: $panel;
@@ -300,7 +332,20 @@ def apply_theme(app: QApplication) -> None:
     app.setStyleSheet(STYLESHEET.substitute(LIGHT))
 
 
+def make_logo_pixmap(size: int = 24) -> QPixmap:
+    if LOGO_PATH.exists():
+        return QPixmap(str(LOGO_PATH)).scaled(
+            size,
+            size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+    return QPixmap()
+
+
 def make_icon() -> QIcon:
+    if LOGO_PATH.exists():
+        return QIcon(str(LOGO_PATH))
     pixmap = QPixmap(128, 128)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -308,8 +353,8 @@ def make_icon() -> QIcon:
     path = QPainterPath()
     path.addRoundedRect(QRectF(8, 8, 112, 112), 26, 26)
     gradient = QLinearGradient(QPointF(8, 8), QPointF(120, 120))
-    gradient.setColorAt(0.0, QColor("#2563eb"))
-    gradient.setColorAt(1.0, QColor("#7c3aed"))
+    gradient.setColorAt(0.0, QColor("#7c3aed"))
+    gradient.setColorAt(1.0, QColor("#0891b2"))
     painter.fillPath(path, gradient)
     painter.setPen(QColor("#ffffff"))
     font = QFont("Georgia", 64)

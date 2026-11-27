@@ -115,7 +115,7 @@ pyproject.toml          uv 项目与依赖
 requirements.txt        Python 依赖（兼容 pip）
 .env / .env.example     API 配置
 SPEC.md                 产品与实现规格
-assets/                 chat.html、plot.html、plot.js、KaTeX、Plotly
+assets/                 chat.html、plot.html、plot.js、logo、KaTeX、Plotly
 mathmap/
   app.py                QApplication、主题、图标
   config.py             .env 读写、数据目录、用户偏好

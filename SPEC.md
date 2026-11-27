@@ -107,7 +107,7 @@ requirements.txt
 .env / .env.example
 README.md
 SPEC.md
-assets/            # chat.html、plot.html、plot.js、KaTeX、Plotly
+assets/            # chat.html、plot.html、plot.js、logo.png、KaTeX、Plotly
 mathmap/
   app.py           # QApplication、主题、主窗口启动
   config.py        # .env 读写

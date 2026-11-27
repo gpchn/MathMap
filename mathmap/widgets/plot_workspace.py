@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..app import make_logo_pixmap
 from ..plotspec import PlotSpec, new_id
 from .plot_tab import PlotTab
 
@@ -22,12 +23,13 @@ class PlotWorkspace(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName("plotCard")
         self.setMinimumWidth(460)
         self.plots: dict[str, PlotSpec] = {}
         self.current_id = ""
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        root.setContentsMargins(6, 6, 6, 6)
         root.setSpacing(0)
 
         self.stack = QStackedWidget()
@@ -58,8 +60,8 @@ class PlotWorkspace(QWidget):
         card_layout.setSpacing(10)
         card_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
-        logo = QLabel("∑")
-        logo.setObjectName("emptyLogo")
+        logo = QLabel()
+        logo.setPixmap(make_logo_pixmap(56))
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         logo.setFixedSize(56, 56)
 

@@ -34,7 +34,7 @@ class ChatView(QWebEngineView):
         settings.setAttribute(
             QWebEngineSettings.WebAttribute.ShowScrollBars, False
         )
-        self.page().setBackgroundColor(QColor("#f4f6fb"))
+        self.page().setBackgroundColor(QColor("#ffffff"))
         self.loadFinished.connect(self._on_load_finished)
         self.titleChanged.connect(self._on_title_changed)
         self.load(QUrl.fromLocalFile(str(CHAT_HTML)))

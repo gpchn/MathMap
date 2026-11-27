@@ -7,24 +7,25 @@
 <link rel="stylesheet" href="katex/katex.min.css">
 <style>
 :root {
-  --bg: #f4f6fb;
+  --bg: #ffffff;
   --panel: #ffffff;
-  --panel-2: #f8fafc;
-  --text: #1f2937;
-  --muted: #6b7280;
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
-  --accent: #2563eb;
-  --accent-soft: #dbeafe;
-  --accent-strong: #1d4ed8;
-  --green: #16a34a;
-  --green-soft: #dcfce7;
+  --panel-2: #f7f3ff;
+  --text: #1e1b4b;
+  --muted: #5b5876;
+  --border: #e7e0fb;
+  --border-strong: #cbbff7;
+  --accent: #7c3aed;
+  --accent-soft: #ede9fe;
+  --accent-strong: #6d28d9;
+  --cyan: #0891b2;
+  --green: #0f766e;
+  --green-soft: #ccfbf1;
   --red: #dc2626;
   --red-soft: #fef2f2;
   --red-border: #fecaca;
-  --code-bg: #0f172a;
-  --code-text: #e2e8f0;
-  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .04);
+  --code-bg: #1e1b4b;
+  --code-text: #e9e4ff;
+  --shadow: 0 1px 2px rgba(30, 27, 75, .04), 0 8px 24px rgba(124, 58, 237, .06);
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -251,12 +252,11 @@ body {
   text-align: center;
 }
 #empty .logo {
-  width: 66px; height: 66px; border-radius: 20px;
-  margin: 0 auto 18px;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(145deg, var(--accent), #7c3aed);
-  color: #fff; font-size: 36px; font-family: Georgia, serif;
-  box-shadow: 0 12px 30px rgba(37, 99, 235, .25);
+  width: 68px; height: 68px;
+  margin: 0 auto 16px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 22px rgba(8, 145, 178, .22));
 }
 #empty h1 { font-size: 26px; margin: 0 0 22px; letter-spacing: -.02em; }
 .examples {
@@ -264,7 +264,7 @@ body {
   gap: 8px; text-align: left;
 }
 .example {
-  background: var(--panel);
+  background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 10px 13px;
@@ -290,7 +290,7 @@ body {
 <div id="chat-scroll">
   <div id="messages"></div>
   <div id="empty">
-    <div class="logo">∑</div>
+    <img class="logo" src="logo.png" alt="MathMap">
     <h1>MathMap</h1>
     <div class="examples">
       <div class="example" data-prompt="解方程 x^2 - 5*x + 6 = 0，并画出对应抛物线">解方程 x² − 5x + 6 = 0，并画出对应抛物线</div>

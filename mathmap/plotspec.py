@@ -23,14 +23,14 @@ LINE_STYLES = {"-": "实线", "--": "虚线", ":": "点线", "-.": "点划线"}
 CMAPS = ["viridis", "plasma", "inferno", "magma", "cividis", "coolwarm", "Spectral"]
 
 PLOT_COLORS = [
-    "#2563eb",
-    "#dc2626",
-    "#16a34a",
-    "#9333ea",
-    "#ea580c",
+    "#7c3aed",
     "#0891b2",
-    "#ca8a04",
+    "#d97706",
     "#db2777",
+    "#059669",
+    "#4f46e5",
+    "#ea580c",
+    "#64748b",
 ]
 
 

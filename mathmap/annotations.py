@@ -32,9 +32,34 @@ def _sym_roots(expr: sp.Expr, variable: sp.Symbol, lo: float, hi: float) -> list
     return roots
 
 
-def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float]:
-    from scipy.optimize import brentq
+def _bisect(func, lo: float, hi: float, iterations: int = 70) -> float | None:
+    try:
+        y_lo = float(func(lo))
+        y_hi = float(func(hi))
+    except Exception:  # noqa: BLE001
+        return None
+    if not (math.isfinite(y_lo) and math.isfinite(y_hi)) or y_lo * y_hi > 0:
+        return None
+    for _ in range(iterations):
+        mid = (lo + hi) * 0.5
+        try:
+            y_mid = float(func(mid))
+        except Exception:  # noqa: BLE001
+            return None
+        if not math.isfinite(y_mid):
+            return None
+        if abs(y_mid) < 1e-12 or hi - lo < 1e-12:
+            return mid
+        if y_lo * y_mid <= 0:
+            hi = mid
+            y_hi = y_mid
+        else:
+            lo = mid
+            y_lo = y_mid
+    return (lo + hi) * 0.5
 
+
+def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float]:
     xs = np.linspace(lo, hi, samples)
     try:
         ys = np.asarray(func(xs), dtype=float)
@@ -51,8 +76,10 @@ def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float
             continue
         if y1 * y2 >= 0:
             continue
+        root = _bisect(func, float(xs[index]), float(xs[index + 1]))
+        if root is None:
+            continue
         try:
-            root = brentq(func, xs[index], xs[index + 1], xtol=1e-9, maxiter=80)
             value = float(func(root))
         except Exception:  # noqa: BLE001
             continue

@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..agent import AgentRunner, transcript_entries
-from ..app import apply_theme
+from ..app import apply_theme, make_logo_pixmap
 from ..config import DATA_DIR, AppConfig, Preferences
 from ..sessions import (
     DEFAULT_TITLE,
@@ -112,10 +112,15 @@ class MainWindow(QMainWindow):
         toolbar = QWidget()
         toolbar.setObjectName("mainToolbar")
         bar = QHBoxLayout(toolbar)
-        bar.setContentsMargins(12, 7, 12, 7)
+        bar.setContentsMargins(14, 7, 14, 7)
         bar.setSpacing(8)
 
-        title = QLabel("∑ MathMap")
+        logo = QLabel()
+        logo.setPixmap(make_logo_pixmap(26))
+        logo.setFixedSize(26, 26)
+        bar.addWidget(logo)
+
+        title = QLabel("MathMap")
         title.setObjectName("appTitle")
         bar.addWidget(title)
         bar.addSpacing(14)
@@ -130,18 +135,24 @@ class MainWindow(QMainWindow):
         session_label.setObjectName("mutedLabel")
         bar.addWidget(session_label)
 
+        session_group = QFrame()
+        session_group.setObjectName("sessionGroup")
+        group_layout = QHBoxLayout(session_group)
+        group_layout.setContentsMargins(4, 2, 4, 2)
+        group_layout.setSpacing(2)
+
         self.session_combo = QComboBox()
         self.session_combo.setObjectName("sessionCombo")
-        self.session_combo.setMinimumWidth(200)
+        self.session_combo.setMinimumWidth(190)
         self.session_combo.setMaximumWidth(320)
         self.session_combo.setToolTip("切换会话（切换后对话与图表一起切换）")
-        bar.addWidget(self.session_combo)
+        group_layout.addWidget(self.session_combo)
 
         self.new_session_button = QPushButton("＋")
         self.new_session_button.setObjectName("ghostButton")
-        self.new_session_button.setFixedWidth(30)
+        self.new_session_button.setFixedWidth(28)
         self.new_session_button.setToolTip("新建会话（Ctrl+N）")
-        bar.addWidget(self.new_session_button)
+        group_layout.addWidget(self.new_session_button)
 
         self.session_menu = QMenu(self)
         self.rename_session_action = self.session_menu.addAction(
@@ -158,11 +169,12 @@ class MainWindow(QMainWindow):
             QToolButton.ToolButtonPopupMode.InstantPopup
         )
         self.session_menu_button.setMenu(self.session_menu)
-        bar.addWidget(self.session_menu_button)
+        group_layout.addWidget(self.session_menu_button)
+        bar.addWidget(session_group)
 
         bar.addStretch(1)
 
-        self.settings_button = QPushButton("⚙ 设置")
+        self.settings_button = QPushButton("设置")
         self.settings_button.setObjectName("ghostButton")
         self.settings_button.setToolTip("API 配置（Ctrl+,）")
         bar.addWidget(self.settings_button)
@@ -170,13 +182,13 @@ class MainWindow(QMainWindow):
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setChildrenCollapsible(False)
-        self.splitter.setHandleWidth(1)
+        self.splitter.setHandleWidth(10)
 
         chat_panel = QWidget()
         chat_panel.setObjectName("chatPanel")
         chat_panel.setMinimumWidth(380)
         chat_layout = QVBoxLayout(chat_panel)
-        chat_layout.setContentsMargins(0, 0, 0, 0)
+        chat_layout.setContentsMargins(8, 8, 8, 8)
         chat_layout.setSpacing(0)
 
         self.chat = ChatView()
@@ -185,8 +197,8 @@ class MainWindow(QMainWindow):
         input_panel = QWidget()
         input_panel.setObjectName("inputPanel")
         input_layout = QVBoxLayout(input_panel)
-        input_layout.setContentsMargins(12, 8, 12, 8)
-        input_layout.setSpacing(6)
+        input_layout.setContentsMargins(8, 8, 8, 8)
+        input_layout.setSpacing(8)
 
         self.input = SendTextEdit()
         self.input.setObjectName("chatInput")
@@ -219,7 +231,13 @@ class MainWindow(QMainWindow):
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setSizes([560, 880])
-        root.addWidget(self.splitter, 1)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(12, 10, 12, 10)
+        content_layout.setSpacing(0)
+        content_layout.addWidget(self.splitter)
+        root.addWidget(content, 1)
         self.setCentralWidget(central)
 
         status = QStatusBar()

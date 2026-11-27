@@ -383,9 +383,9 @@ def _trace_for_layer(layer: LayerSpec, index: int) -> dict:
 
 
 ANNOTATION_COLORS = {
-    "zeros": "#2563eb",
-    "extrema": "#ea580c",
-    "intersections": "#16a34a",
+    "zeros": "#7c3aed",
+    "extrema": "#d97706",
+    "intersections": "#0891b2",
 }
 
 
@@ -398,7 +398,7 @@ def _annotation_trace(points: list[dict]) -> dict:
         "marker": {
             "size": 7,
             "color": [
-                ANNOTATION_COLORS.get(str(point.get("source")), "#2563eb")
+                ANNOTATION_COLORS.get(str(point.get("source")), "#7c3aed")
                 for point in points
             ],
             "line": {"width": 1.2, "color": "#ffffff"},
@@ -421,7 +421,8 @@ def _layout(
     layout: dict[str, Any] = {
         "paper_bgcolor": "#ffffff",
         "plot_bgcolor": "#ffffff",
-        "font": {"family": _FONT_FAMILY, "size": 12, "color": "#1f2937"},
+        "font": {"family": _FONT_FAMILY, "size": 12, "color": "#1e1b4b"},
+        "colorway": list(PLOT_COLORS),
         "margin": (
             {"l": 8, "r": 8, "t": 12, "b": 8}
             if is_3d
@@ -435,7 +436,7 @@ def _layout(
             "xanchor": "right",
             "yanchor": "top",
             "bgcolor": "rgba(255,255,255,0.86)",
-            "bordercolor": "#e5e7eb",
+            "bordercolor": "#e7e0fb",
             "borderwidth": 1,
             "font": {"size": 10},
         },
@@ -451,7 +452,7 @@ def _layout(
                 "x": 0.5,
                 "y": 0.5,
                 "showarrow": False,
-                "font": {"size": 13, "color": "#9ca3af"},
+                "font": {"size": 13, "color": "#8b86a8"},
                 "align": "center",
             }
         ]
@@ -460,11 +461,11 @@ def _layout(
         view = spec.view if spec.view and len(spec.view) >= 6 else None
         scene_axis = {
             "showgrid": bool(spec.show_grid),
-            "gridcolor": "#e5e7eb",
+            "gridcolor": "#efeafb",
             "zeroline": True,
-            "zerolinecolor": "#cbd5e1",
+            "zerolinecolor": "#d9cef8",
             "showbackground": True,
-            "backgroundcolor": "rgba(248,250,252,0.65)",
+            "backgroundcolor": "rgba(250,245,255,0.7)",
             "showspikes": False,
             "automargin": True,
         }
@@ -496,14 +497,14 @@ def _layout(
 
     axis_base = {
         "showgrid": bool(spec.show_grid),
-        "gridcolor": "#e5e7eb",
+        "gridcolor": "#efeafb",
         "gridwidth": 1,
         "zeroline": True,
-        "zerolinecolor": "#cbd5e1",
+        "zerolinecolor": "#d9cef8",
         "zerolinewidth": 1,
-        "linecolor": "#d1d5db",
+        "linecolor": "#e7e0fb",
         "ticks": "outside",
-        "tickcolor": "#d1d5db",
+        "tickcolor": "#e7e0fb",
         "automargin": True,
     }
     xaxis = {**axis_base, "title": {"text": "x"}}
@@ -617,7 +618,7 @@ def build_figure(spec: PlotSpec) -> tuple[dict, list[str]]:
         if points and explicit_y:
             low = min(explicit_y)
             high = max(explicit_y)
-            pad = max((high - low) * 1e-6, 1e-9)
+            pad = max((high - low) * 0.02, 1e-9)
             points = [
                 point
                 for point in points
