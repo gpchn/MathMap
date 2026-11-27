@@ -5,6 +5,8 @@ window.MathMapPlot = (() => {
   let channelReady = false;
   let current = null;
   let pending = null;
+  let defaultLayout = null;
+  let revision = 0;
 
   const MODEBAR_ZH = {
     'Zoom': '缩放',
@@ -43,14 +45,29 @@ window.MathMapPlot = (() => {
     });
   }
 
-  function apply(payload) {
+  function copyLayout(layout) {
+    try {
+      return JSON.parse(JSON.stringify(layout || {}));
+    } catch (err) {
+      return Object.assign({}, layout);
+    }
+  }
+
+  /* uirevision 每次更新都变化：新图不会被旧的缩放窗口截住。
+     用户在新图上的缩放、平移在两次更新之间保持不变。 */
+  function apply(payload, useDefaults) {
     if (!payload) return;
     current = payload;
     const config = Object.assign(
       { responsive: true, displaylogo: false },
       payload.config || {}
     );
-    Plotly.react(gd, payload.data || [], payload.layout || {}, config)
+    const base = useDefaults && defaultLayout
+      ? defaultLayout
+      : copyLayout(payload.layout);
+    defaultLayout = copyLayout(base);
+    const layout = Object.assign({}, base, { uirevision: 'rev-' + (++revision) });
+    Plotly.react(gd, payload.data || [], layout, config)
       .then(() => { setTimeout(localizeModebar, 0); })
       .catch(reportError);
   }
@@ -65,9 +82,7 @@ window.MathMapPlot = (() => {
 
   function resetView() {
     if (!current) return;
-    Plotly.react(gd, current.data || [], current.layout || {}, current.config || {})
-      .then(() => { setTimeout(localizeModebar, 0); })
-      .catch(reportError);
+    apply(current, true);
   }
 
   function toImage(fmt, scale) {

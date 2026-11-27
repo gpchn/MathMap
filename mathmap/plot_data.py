@@ -444,6 +444,9 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
             scene["xaxis"]["range"] = [view[0], view[1]]
             scene["yaxis"]["range"] = [view[2], view[3]]
             scene["zaxis"]["range"] = [view[4], view[5]]
+            scene["xaxis"]["autorange"] = False
+            scene["yaxis"]["autorange"] = False
+            scene["zaxis"]["autorange"] = False
         else:
             scene["xaxis"]["autorange"] = True
             scene["yaxis"]["autorange"] = True
@@ -473,6 +476,8 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
     if view:
         xaxis["range"] = [view[0], view[1]]
         yaxis["range"] = [view[2], view[3]]
+        xaxis["autorange"] = False
+        yaxis["autorange"] = False
     else:
         x_ranges = [
             (layer.x_min, layer.x_max)
@@ -495,6 +500,7 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
                 min(lo for lo, _ in x_ranges),
                 max(hi for _, hi in x_ranges),
             ]
+            xaxis["autorange"] = False
         else:
             xaxis["autorange"] = True
         if y_ranges:
@@ -502,6 +508,7 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
                 min(lo for lo, _ in y_ranges),
                 max(hi for _, hi in y_ranges),
             ]
+            yaxis["autorange"] = False
         else:
             yaxis["autorange"] = True
     if spec.aspect == "equal":
