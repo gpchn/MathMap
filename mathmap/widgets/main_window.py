@@ -76,6 +76,7 @@ class MainWindow(QMainWindow):
         self._stream_round = ""
         self._stream_text = ""
         self._stream_created = False
+        self._last_done_text = ""
         self._shortcuts: list[QShortcut] = []
 
         self.setWindowTitle("MathMap")
@@ -466,6 +467,7 @@ class MainWindow(QMainWindow):
         self._stream_round = ""
         self._stream_text = ""
         self._stream_created = False
+        self._last_done_text = ""
         self._set_running(True)
         self._set_status("正在思考…")
         runner.start()
@@ -530,6 +532,7 @@ class MainWindow(QMainWindow):
         elif final_text.strip():
             self.chat.add_assistant(round_id, final_text)
             self.chat.finish_assistant(round_id, final_text)
+        self._last_done_text = final_text
         self._stream_round = ""
         self._stream_text = ""
         self._stream_created = False
@@ -581,8 +584,12 @@ class MainWindow(QMainWindow):
     def _on_completed(self, messages: list, text: str) -> None:
         if self.session is not None:
             self.session.messages = list(messages)
+        notice = (text or "").strip()
+        if notice and notice != self._last_done_text.strip():
+            message_id = f"notice-{len(messages)}"
+            self.chat.add_assistant(message_id, notice)
+            self.chat.finish_assistant(message_id, notice)
         self._finalize_run()
-        self._render_transcript(messages)
         self._set_status("回答完成")
         self._persist_session_now()
 
@@ -590,7 +597,6 @@ class MainWindow(QMainWindow):
         if self.session is not None:
             self.session.messages = list(messages)
         self._finalize_run()
-        self._render_transcript(messages)
         self._set_status("已停止")
         self._persist_session_now()
 
@@ -598,7 +604,7 @@ class MainWindow(QMainWindow):
         if self.session is not None:
             self.session.messages = list(messages)
         self._finalize_run()
-        self._render_transcript(messages)
+        self.chat.add_error(message)
         self._set_status(f"调用失败：{message[:160]}")
         self._persist_session_now()
 

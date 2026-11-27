@@ -508,7 +508,7 @@ window.MathMap = (() => {
     wrap.appendChild(bubble);
     setContent(body, content);
     messagesEl.appendChild(wrap);
-    assistantMap.set(id, { wrap, body });
+    assistantMap.set(id, { wrap, body, lastContent: content || '' });
     updateEmpty();
     return wrap;
   }
@@ -560,8 +560,14 @@ window.MathMap = (() => {
       makeAssistant(id, content || '', streaming !== false);
       item = assistantMap.get(id);
     }
-    setContent(item.body, content || '');
+    const next = content || '';
     item.wrap.classList.toggle('streaming', streaming !== false);
+    if (item.lastContent === next) {
+      scrollToBottom(false);
+      return;
+    }
+    item.lastContent = next;
+    setContent(item.body, next);
     scrollToBottom(false);
   }
 
@@ -703,7 +709,7 @@ window.MathMap = (() => {
       return;
     }
     makeFigure(entry);
-    scrollToBottom(true);
+    scrollToBottom(false);
   }
 
   function updateFigure(plotId, thumb, title) {
