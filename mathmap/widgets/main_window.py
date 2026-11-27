@@ -148,13 +148,8 @@ class MainWindow(QMainWindow):
         self.session_combo.setToolTip("切换会话（切换后对话与图表一起切换）")
         group_layout.addWidget(self.session_combo)
 
-        self.new_session_button = QPushButton("＋")
-        self.new_session_button.setObjectName("ghostButton")
-        self.new_session_button.setFixedWidth(28)
-        self.new_session_button.setToolTip("新建会话（Ctrl+N）")
-        group_layout.addWidget(self.new_session_button)
-
         self.session_menu = QMenu(self)
+        self.session_menu.addAction("新建会话", self._new_session)
         self.rename_session_action = self.session_menu.addAction(
             "重命名会话…", self._rename_session
         )
@@ -163,8 +158,8 @@ class MainWindow(QMainWindow):
         )
         self.session_menu_button = QToolButton()
         self.session_menu_button.setObjectName("sessionMenuButton")
-        self.session_menu_button.setText("⋯")
-        self.session_menu_button.setToolTip("更多会话操作")
+        self.session_menu_button.setText("…")
+        self.session_menu_button.setToolTip("会话操作：新建 / 重命名 / 删除")
         self.session_menu_button.setPopupMode(
             QToolButton.ToolButtonPopupMode.InstantPopup
         )
@@ -263,10 +258,10 @@ class MainWindow(QMainWindow):
         return shortcut
 
     def _connect_signals(self) -> None:
+        self.input.send_requested.connect(self._send)
         self.send_button.clicked.connect(self._send)
         self.stop_button.clicked.connect(self._stop_agent)
         self.session_combo.activated.connect(self._on_session_activated)
-        self.new_session_button.clicked.connect(self._new_session)
         self.settings_button.clicked.connect(self._open_settings)
         self.workspace.changed.connect(self._schedule_save)
         self.workspace.current_changed.connect(self._on_current_plot_changed)
@@ -436,6 +431,7 @@ class MainWindow(QMainWindow):
 
         self.input.clear()
         self.chat.add_user(text)
+        self.chat.show_thinking()
         self.session.messages.append({"role": "user", "content": text})
         if self.session.title == DEFAULT_TITLE or not self.session.title.strip():
             self.session.title = make_title(text)
@@ -479,7 +475,6 @@ class MainWindow(QMainWindow):
         self.stop_button.setVisible(running)
         self.stop_button.setEnabled(running)
         self.session_combo.setEnabled(not running)
-        self.new_session_button.setEnabled(not running)
         self.session_menu_button.setEnabled(not running)
         self.settings_button.setEnabled(not running)
         self.workspace.setEnabled(True)
@@ -513,6 +508,7 @@ class MainWindow(QMainWindow):
         self._stream_created = False
 
     def _on_content_delta(self, delta: str) -> None:
+        self.chat.hide_thinking()
         self._stream_text += delta
         if not self._stream_created:
             self.chat.add_assistant(self._stream_round, self._stream_text)
@@ -539,6 +535,7 @@ class MainWindow(QMainWindow):
         self._stream_created = False
 
     def _on_tool_started(self, call_id: str, name: str, args: str) -> None:
+        self.chat.hide_thinking()
         if name not in {"plot", "plot3d"}:
             self.chat.add_tool(call_id, name, args)
 
@@ -606,6 +603,7 @@ class MainWindow(QMainWindow):
         self._persist_session_now()
 
     def _finalize_run(self) -> None:
+        self.chat.hide_thinking()
         self._stream_timer.stop()
         self._stream_round = ""
         self._stream_text = ""

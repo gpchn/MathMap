@@ -75,6 +75,12 @@ class ChatView(QWebEngineView):
     def _json(value) -> str:
         return json.dumps(value, ensure_ascii=False)
 
+    def show_thinking(self) -> None:
+        self.run_js("window.MathMap && window.MathMap.showThinking();")
+
+    def hide_thinking(self) -> None:
+        self.run_js("window.MathMap && window.MathMap.hideThinking();")
+
     def clear(self) -> None:
         self.run_js("window.MathMap && window.MathMap.clear();")
 

@@ -91,8 +91,17 @@ def adaptive_sample(
         x = x[keep]
         y = y[keep]
 
-    limits = display_limits(y)
-    if limits is not None:
-        low, high = limits
-        y = np.where((y < low) | (y > high), np.nan, y)
+    stats = _robust_quartiles(y)
+    if stats is not None:
+        _, _, iqr = stats
+        span = max(4.0 * iqr, 1e-6)
+        threshold = max(50.0, 20.0 * span)
+        for index in range(1, y.size):
+            left = y[index - 1]
+            right = y[index]
+            if not (np.isfinite(left) and np.isfinite(right)):
+                continue
+            if abs(right - left) > threshold:
+                y[index] = np.nan
+
     return x, y

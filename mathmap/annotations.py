@@ -65,6 +65,8 @@ def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float
         ys = np.asarray(func(xs), dtype=float)
     except Exception:  # noqa: BLE001
         return []
+    if ys.ndim == 0:
+        ys = np.full(xs.shape, float(ys))
     roots: list[float] = []
     for index in range(len(xs) - 1):
         y1 = ys[index]

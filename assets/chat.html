@@ -131,6 +131,17 @@ body {
 .content th { background: var(--panel-2); font-weight: 600; }
 .content hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
 .content img { max-width: 100%; border-radius: 8px; }
+.image-error {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border: 1px dashed var(--border-strong);
+  border-radius: 6px; color: var(--muted); font-size: 12px;
+}
+.image-link {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border: 1px solid var(--border);
+  border-radius: 6px; color: var(--accent); font-size: 12px;
+  text-decoration: none;
+}
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 3px 0; }
 .katex { font-size: 1.04em; }
 .cursor {
@@ -200,6 +211,26 @@ body {
 .tool-result { font-size: 13px; }
 .tool-result > :first-child { margin-top: 0; }
 .tool-result > :last-child { margin-bottom: 0; }
+
+.thinking-bubble {
+  display: flex; align-items: center; gap: 9px;
+  color: var(--muted); font-size: 13px; min-height: 20px;
+}
+.thinking-dots { display: inline-flex; gap: 3px; }
+.thinking-dots i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent);
+  animation: thinking 1.2s ease-in-out infinite;
+}
+.thinking-dots i:nth-child(2) { animation-delay: .15s; }
+.thinking-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes thinking {
+  0%, 80%, 100% { opacity: .25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dots i { animation: none; opacity: .7; }
+}
 
 .figure-card {
   margin-left: 42px;
@@ -290,7 +321,7 @@ body {
 <div id="chat-scroll">
   <div id="messages"></div>
   <div id="empty">
-    <img class="logo" src="logo.png" alt="MathMap">
+    <img class="logo" src="logo.png" alt="MathMap" onerror="this.remove()">
     <h1>MathMap</h1>
     <div class="examples">
       <div class="example" data-prompt="解方程 x^2 - 5*x + 6 = 0，并画出对应抛物线">解方程 x² − 5x + 6 = 0，并画出对应抛物线</div>
@@ -321,6 +352,7 @@ window.MathMap = (() => {
   const assistantMap = new Map();
   const toolMap = new Map();
   const figureMap = new Map();
+  let thinkingEl = null;
   let counter = 0;
 
   marked.setOptions({ gfm: true, breaks: true });
@@ -370,9 +402,44 @@ window.MathMap = (() => {
     }
   }
 
+  function replaceWithImageFallback(image) {
+    if (!image.isConnected) return;
+    const fallback = document.createElement('span');
+    fallback.className = 'image-error';
+    fallback.textContent = image.getAttribute('alt') || '图片无法加载';
+    image.replaceWith(fallback);
+  }
+
+  function guardImages(root) {
+    root.querySelectorAll('img').forEach((image) => {
+      const src = image.getAttribute('src') || '';
+      if (/^https?:/i.test(src)) {
+        const link = document.createElement('a');
+        link.href = src;
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        link.className = 'image-link';
+        link.textContent = image.getAttribute('alt') || '查看图片';
+        image.replaceWith(link);
+        return;
+      }
+      if (!src || /^(file:|javascript:)/i.test(src)) {
+        replaceWithImageFallback(image);
+        return;
+      }
+      image.addEventListener('error', () => replaceWithImageFallback(image));
+      window.setTimeout(() => {
+        if (image.isConnected && image.naturalWidth === 0) {
+          replaceWithImageFallback(image);
+        }
+      }, 1800);
+    });
+  }
+
   function setContent(el, text) {
     el.innerHTML = renderMarkdown(text);
     renderMath(el);
+    guardImages(el);
   }
 
   function nearBottom() {
@@ -424,6 +491,37 @@ window.MathMap = (() => {
     assistantMap.set(id, { wrap, body });
     updateEmpty();
     return wrap;
+  }
+
+  function showThinking() {
+    if (thinkingEl) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant thinking';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '∑';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble thinking-bubble';
+    const text = document.createElement('span');
+    text.textContent = '正在思考';
+    const dots = document.createElement('span');
+    dots.className = 'thinking-dots';
+    dots.innerHTML = '<i></i><i></i><i></i>';
+    bubble.appendChild(text);
+    bubble.appendChild(dots);
+    wrap.appendChild(avatar);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    thinkingEl = wrap;
+    updateEmpty();
+    scrollToBottom(true);
+  }
+
+  function hideThinking() {
+    if (!thinkingEl) return;
+    thinkingEl.remove();
+    thinkingEl = null;
+    updateEmpty();
   }
 
   function addUser(content) {
@@ -542,6 +640,10 @@ window.MathMap = (() => {
     imageWrap.className = 'figure-image';
     const image = document.createElement('img');
     image.alt = entry.title || '图像';
+    image.addEventListener('error', () => {
+      imageWrap.classList.add('empty');
+      imageWrap.textContent = '∑';
+    });
     if (entry.thumb) {
       image.src = entry.thumb;
     } else {
@@ -619,6 +721,7 @@ window.MathMap = (() => {
     assistantMap.clear();
     toolMap.clear();
     figureMap.clear();
+    thinkingEl = null;
     (entries || []).forEach((entry) => {
       if (!entry || typeof entry !== 'object') return;
       if (entry.type === 'user') {
@@ -645,6 +748,7 @@ window.MathMap = (() => {
     assistantMap.clear();
     toolMap.clear();
     figureMap.clear();
+    thinkingEl = null;
     updateEmpty();
     scrollEl.scrollTop = 0;
   }
@@ -657,6 +761,8 @@ window.MathMap = (() => {
   return {
     addUser,
     addAssistant,
+    showThinking,
+    hideThinking,
     updateAssistant,
     finishAssistant,
     addTool,

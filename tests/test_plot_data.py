@@ -53,7 +53,7 @@ def test_implicit_layer_contour():
         assert x**2 + y**2 == pytest.approx(1.0, abs=0.05)
 
 
-def test_tan_is_not_flattened_by_poles():
+def test_tan_keeps_full_data_but_starts_with_robust_range():
     spec = PlotSpec(
         layers=[LayerSpec(kind="explicit", expr="tan(x)", x_min=-10, x_max=10)]
     )
@@ -61,7 +61,9 @@ def test_tan_is_not_flattened_by_poles():
     y = figure["data"][0]["y"]
     finite = [value for value in y if value is not None]
     assert None in y
-    assert max(abs(value) for value in finite) < 100
+    assert max(abs(value) for value in finite) > 200
+    limits = figure["layout"]["yaxis"]["range"]
+    assert limits[1] - limits[0] < 100
 
 
 def test_explicit_annotations_mark_points():

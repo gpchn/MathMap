@@ -615,15 +615,6 @@ def build_figure(spec: PlotSpec) -> tuple[dict, list[str]]:
 
     if not is_3d and data and spec.annotate:
         points = derive_annotations(spec)
-        if points and explicit_y:
-            low = min(explicit_y)
-            high = max(explicit_y)
-            pad = max((high - low) * 0.02, 1e-9)
-            points = [
-                point
-                for point in points
-                if low - pad <= point["y"] <= high + pad
-            ]
         if points:
             data.append(_annotation_trace(points))
 
