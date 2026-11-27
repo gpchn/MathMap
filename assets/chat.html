@@ -61,24 +61,12 @@ body {
 .msg.user .content p { margin: .2em 0; }
 .msg.user a { color: #dbeafe; }
 .msg.user code { background: rgba(255,255,255,.16); color: #fff; }
-.msg.assistant { display: flex; gap: 12px; align-items: flex-start; }
-.avatar {
-  flex: 0 0 auto;
-  width: 30px; height: 30px;
-  border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 17px;
-  margin-top: 2px;
-}
+.msg.assistant { display: block; }
 .bubble {
-  flex: 1; min-width: 0;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 4px 16px 16px 16px;
-  padding: 11px 15px;
-  box-shadow: var(--shadow);
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 2px 2px;
   overflow-wrap: anywhere;
 }
 .content > :first-child { margin-top: 0; }
@@ -168,7 +156,7 @@ body {
 @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
 .tool-card {
-  margin-left: 42px;
+  margin-left: 0;
   border: 1px solid var(--border);
   background: var(--panel);
   border-radius: 11px;
@@ -245,7 +233,7 @@ body {
 }
 
 .figure-card {
-  margin-left: 42px;
+  margin-left: 0;
   max-width: 480px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -278,7 +266,7 @@ body {
 .figure-open { margin-left: auto; color: var(--accent); font-size: 12px; }
 
 .error-card {
-  margin-left: 42px;
+  margin-left: 0;
   background: var(--red-soft);
   border: 1px solid var(--red-border);
   color: var(--red);
@@ -501,9 +489,6 @@ window.MathMap = (() => {
     const wrap = document.createElement('div');
     wrap.className = 'msg assistant' + (streaming ? ' streaming' : '');
     wrap.dataset.msgId = id;
-    const avatar = document.createElement('div');
-    avatar.className = 'avatar';
-    avatar.textContent = '∑';
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
     const body = document.createElement('div');
@@ -512,7 +497,6 @@ window.MathMap = (() => {
     cursor.className = 'cursor';
     bubble.appendChild(body);
     bubble.appendChild(cursor);
-    wrap.appendChild(avatar);
     wrap.appendChild(bubble);
     setContent(body, content);
     messagesEl.appendChild(wrap);
@@ -525,9 +509,6 @@ window.MathMap = (() => {
     if (thinkingEl) return;
     const wrap = document.createElement('div');
     wrap.className = 'msg assistant thinking';
-    const avatar = document.createElement('div');
-    avatar.className = 'avatar';
-    avatar.textContent = '∑';
     const bubble = document.createElement('div');
     bubble.className = 'bubble thinking-bubble';
     const text = document.createElement('span');
@@ -537,7 +518,6 @@ window.MathMap = (() => {
     dots.innerHTML = '<i></i><i></i><i></i>';
     bubble.appendChild(text);
     bubble.appendChild(dots);
-    wrap.appendChild(avatar);
     wrap.appendChild(bubble);
     messagesEl.appendChild(wrap);
     thinkingEl = wrap;
