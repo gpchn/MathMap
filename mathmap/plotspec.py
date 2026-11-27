@@ -10,7 +10,7 @@ from typing import Any
 TWO_PI = 6.283185307179586
 
 LAYER_KINDS_2D = ["explicit", "parametric", "polar", "implicit", "data"]
-LAYER_KINDS_3D = ["surface"]
+LAYER_KINDS_3D = ["surface", "scatter3d", "contour3d"]
 KIND_NAMES = {
     "explicit": "显式函数 y=f(x)",
     "parametric": "参数曲线 (x(t), y(t))",
@@ -18,6 +18,8 @@ KIND_NAMES = {
     "implicit": "隐函数 f(x,y)=0",
     "data": "数据点 / 折线",
     "surface": "曲面 z=f(x,y)",
+    "scatter3d": "三维散点",
+    "contour3d": "截面曲线",
 }
 LINE_STYLES = {"-": "实线", "--": "虚线", ":": "点线", "-.": "点划线"}
 CMAPS = ["viridis", "plasma", "inferno", "magma", "cividis", "coolwarm", "Spectral"]
@@ -72,6 +74,9 @@ class LayerSpec:
     y_max: float | None = None
     data_x: list[float] = field(default_factory=list)
     data_y: list[float] = field(default_factory=list)
+    data_z: list[float] = field(default_factory=list)
+    marker_size: float = 6.0
+    z_level: float | None = None
     color: str = ""
     label: str = ""
     line_width: float = 2.0
@@ -85,7 +90,13 @@ class LayerSpec:
     def from_dict(cls, raw: Any) -> "LayerSpec | None":
         if not isinstance(raw, dict):
             return None
-        kind = str(raw.get("kind") or "explicit")
+        aliases = {
+            "scatter": "scatter3d",
+            "points": "scatter3d",
+            "point": "scatter3d",
+            "contour": "contour3d",
+        }
+        kind = aliases.get(str(raw.get("kind") or "explicit"), str(raw.get("kind") or "explicit"))
         if kind not in LAYER_KINDS_2D + LAYER_KINDS_3D:
             return None
         layer = cls(
@@ -99,6 +110,9 @@ class LayerSpec:
             y_max=_as_float(raw.get("y_max")),
             data_x=_as_float_list(raw.get("data_x")),
             data_y=_as_float_list(raw.get("data_y")),
+            data_z=_as_float_list(raw.get("data_z")),
+            marker_size=_as_float(raw.get("marker_size"), 6.0) or 6.0,
+            z_level=_as_float(raw.get("z_level", raw.get("z"))),
             color=str(raw.get("color") or ""),
             label=str(raw.get("label") or ""),
             line_width=_as_float(raw.get("line_width"), 2.0) or 2.0,
@@ -113,8 +127,14 @@ class LayerSpec:
         layer.line_width = min(max(layer.line_width, 0.5), 12.0)
         layer.alpha = min(max(layer.alpha, 0.05), 1.0)
         layer.samples = min(max(layer.samples, 100), 5000)
+        layer.marker_size = min(max(layer.marker_size, 1.0), 30.0)
         if layer.kind == "data" and len(layer.data_x) != len(layer.data_y):
             layer.data_y = layer.data_y[: len(layer.data_x)]
+        if layer.kind == "scatter3d":
+            count = min(len(layer.data_x), len(layer.data_y), len(layer.data_z))
+            layer.data_x = layer.data_x[:count]
+            layer.data_y = layer.data_y[:count]
+            layer.data_z = layer.data_z[:count]
         return layer
 
     def to_dict(self) -> dict:
@@ -222,6 +242,25 @@ def default_layer(kind: str, dimension: str = "2d") -> LayerSpec:
             cmap="viridis",
             alpha=0.9,
         )
+    if kind == "scatter3d":
+        return LayerSpec(
+            kind="scatter3d",
+            data_x=[0, 1, 2, 3],
+            data_y=[0, 1, 0, 1],
+            data_z=[0, 1, 2, 3],
+            label="三维散点",
+        )
+    if kind == "contour3d":
+        return LayerSpec(
+            kind="contour3d",
+            expr="x^2 + y^2 - 1",
+            z_level=1.0,
+            x_min=-2,
+            x_max=2,
+            y_min=-2,
+            y_max=2,
+            label="z = 1 截面",
+        )
     return LayerSpec(kind=kind)
 
 
@@ -241,6 +280,10 @@ def layer_label(layer: LayerSpec, index: int = 0) -> str:
         text = f"数据 {index + 1}"
     elif kind == "surface":
         text = f"z = {layer.expr}"
+    elif kind == "scatter3d":
+        text = f"三维散点 {index + 1}（{len(layer.data_x)} 个）"
+    elif kind == "contour3d":
+        text = f"z = {layer.z_level if layer.z_level is not None else 0:g} 截面"
     else:
         text = kind
     return text[:80]

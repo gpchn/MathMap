@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,6 +76,51 @@ def _numeric_list(value: Any, name: str) -> list[float]:
     return result
 
 
+def _number_values(value: Any, name: str) -> list[float]:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return [float(value)]
+    return _numeric_list(value, name)
+
+
+def _scatter3d_points(raw: dict) -> tuple[list[float], list[float], list[float]]:
+    if any(key in raw for key in ("data_x", "data_y", "data_z")):
+        return (
+            _number_values(raw.get("data_x"), "data_x"),
+            _number_values(raw.get("data_y"), "data_y"),
+            _number_values(raw.get("data_z"), "data_z"),
+        )
+    if any(key in raw for key in ("x", "y", "z")):
+        return (
+            _number_values(raw.get("x"), "x"),
+            _number_values(raw.get("y"), "y"),
+            _number_values(raw.get("z"), "z"),
+        )
+
+    points = raw.get("points")
+    if points is None and raw.get("expr"):
+        expr = str(raw.get("expr") or "").strip()
+        try:
+            points = json.loads(expr)
+        except (TypeError, ValueError) as exc:
+            raise ToolError(
+                "三维散点需要 data_x/data_y/data_z、points 或 expr=[x,y,z]"
+            ) from exc
+    if not isinstance(points, (list, tuple)) or not points:
+        raise ToolError("三维散点需要至少一个点")
+    if all(isinstance(value, (int, float)) for value in points):
+        points = [points]
+    xs: list[float] = []
+    ys: list[float] = []
+    zs: list[float] = []
+    for point in points:
+        if not isinstance(point, (list, tuple)) or len(point) != 3:
+            raise ToolError("三维散点 points 的每一项必须是 [x, y, z]")
+        xs.append(float(point[0]))
+        ys.append(float(point[1]))
+        zs.append(float(point[2]))
+    return xs, ys, zs
+
+
 def _strip_lhs(expr: str, names: set[str], what: str) -> str:
     expr = expr.strip()
     if not expr:
@@ -110,7 +156,19 @@ def _layer_from_dict(
     if not isinstance(raw, dict):
         raise ToolError(f"第 {index + 1} 个图层必须是对象")
     kind = str(raw.get("kind") or "").strip()
-    if dimension == "2d" and kind not in {
+    if dimension == "3d":
+        kind = {
+            "scatter": "scatter3d",
+            "points": "scatter3d",
+            "point": "scatter3d",
+            "contour": "contour3d",
+        }.get(kind, kind)
+        if kind not in {"surface", "scatter3d", "contour3d"}:
+            raise ToolError(
+                "3D 图层类型不支持："
+                f"{kind or '空'}；可用 surface / scatter3d / contour3d"
+            )
+    elif kind not in {
         "explicit",
         "parametric",
         "polar",
@@ -118,8 +176,6 @@ def _layer_from_dict(
         "data",
     }:
         raise ToolError(f"2D 图层类型不支持：{kind}")
-    if dimension == "3d" and kind != "surface":
-        raise ToolError("3D 绘图目前只支持 surface 图层")
     if not kind:
         raise ToolError(f"第 {index + 1} 个图层缺少 kind")
 
@@ -192,6 +248,39 @@ def _layer_from_dict(
         cmap = str(raw.get("cmap") or "viridis")
         layer.cmap = cmap if cmap in CMAPS else "viridis"
         layer.alpha = min(max(_number(raw.get("alpha"), "alpha", 0.9), 0.05), 1.0)
+    elif kind == "scatter3d":
+        xs, ys, zs = _scatter3d_points(raw)
+        if not (len(xs) == len(ys) == len(zs)) or not xs:
+            raise ToolError("三维散点的 x / y / z 数组长度必须相同")
+        if len(xs) > 5000:
+            raise ToolError("三维散点最多支持 5000 个点")
+        for value in xs + ys + zs:
+            if not math.isfinite(value):
+                raise ToolError("三维散点中包含非有限数字")
+        layer.data_x = xs
+        layer.data_y = ys
+        layer.data_z = zs
+        layer.marker_size = min(
+            max(_number(raw.get("marker_size"), "marker_size", 6.0), 1.0), 30.0
+        )
+        layer.alpha = min(max(_number(raw.get("alpha"), "alpha", 0.95), 0.05), 1.0)
+        if not layer.label:
+            layer.label = f"三维散点 {index + 1}"
+    elif kind == "contour3d":
+        original_text = str(raw.get("expr") or "").strip()
+        if not original_text:
+            raise ToolError("截面曲线表达式为空")
+        check_text = original_text
+        if "=" in check_text:
+            left, right = check_text.split("=", 1)
+            check_text = f"({left}) - ({right})"
+        _validate_vars(parse_math(check_text, ["x", "y"]), {"x", "y"}, "截面曲线")
+        layer.expr = original_text
+        layer.z_level = _number(raw.get("z"), "z", 0.0)
+        layer.x_min, layer.x_max = _range(raw, "x", -5.0, 5.0)
+        layer.y_min, layer.y_max = _range(raw, "y", -5.0, 5.0)
+        if not layer.label:
+            layer.label = f"z = {layer.z_level:g}"
     return layer
 
 

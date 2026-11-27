@@ -368,6 +368,94 @@ def _trace_surface(layer: LayerSpec, index: int, showscale: bool) -> dict:
     return trace
 
 
+def _trace_scatter3d(layer: LayerSpec, index: int) -> dict:
+    count = min(len(layer.data_x), len(layer.data_y), len(layer.data_z))
+    if count == 0:
+        raise PlotDataError("三维散点需要等长的 data_x / data_y / data_z 数组")
+    label = layer_label(layer, index)
+    return {
+        "type": "scatter3d",
+        "mode": "markers",
+        "x": [float(value) for value in layer.data_x[:count]],
+        "y": [float(value) for value in layer.data_y[:count]],
+        "z": [float(value) for value in layer.data_z[:count]],
+        "name": label,
+        "marker": {
+            "size": float(layer.marker_size),
+            "color": _color(layer, index),
+            "opacity": float(layer.alpha),
+        },
+        "hovertemplate": (
+            f"{label}<br>x = %{{x:.6g}}<br>y = %{{y:.6g}}"
+            "<br>z = %{z:.6g}<extra></extra>"
+        ),
+    }
+
+
+def _trace_contour3d(layer: LayerSpec, index: int) -> dict:
+    text = (layer.expr or "").strip()
+    if not text:
+        raise PlotDataError("截面曲线表达式为空")
+    if "=" in text:
+        left, right = text.split("=", 1)
+        text = f"({left}) - ({right})"
+    expr = parse_math(text, ["x", "y"])
+    x_var, y_var = sp.Symbol("x"), sp.Symbol("y")
+    lo_x = layer.x_min if layer.x_min is not None else -5.0
+    hi_x = layer.x_max if layer.x_max is not None else 5.0
+    lo_y = layer.y_min if layer.y_min is not None else -5.0
+    hi_y = layer.y_max if layer.y_max is not None else 5.0
+    if lo_x >= hi_x or lo_y >= hi_y:
+        raise PlotDataError("x / y 范围无效")
+    grid = 240
+    x = np.linspace(lo_x, hi_x, grid)
+    y = np.linspace(lo_y, hi_y, grid)
+    x_grid, y_grid = np.meshgrid(x, y)
+    z = _eval_grid(expr, x_var, y_var, x_grid, y_grid, "截面曲线")
+    mask = ~np.isfinite(z)
+    if mask.all():
+        raise PlotDataError("截面曲线在给定范围内没有有效数值")
+    z = np.ma.masked_array(np.nan_to_num(z, nan=0.0, posinf=0.0, neginf=0.0), mask=mask)
+    try:
+        generator = contour_generator(x=x, y=y, z=z, line_type="Separate")
+        lines = generator.lines(0.0)
+    except Exception as exc:  # noqa: BLE001
+        raise PlotDataError(f"截面曲线提取失败：{exc}") from exc
+    level = layer.z_level if layer.z_level is not None else 0.0
+    xs: list[float | None] = []
+    ys: list[float | None] = []
+    zs: list[float | None] = []
+    for line in lines:
+        if line is None or len(line) < 2:
+            continue
+        if xs:
+            xs.append(None)
+            ys.append(None)
+            zs.append(None)
+        xs.extend(float(point[0]) for point in line)
+        ys.extend(float(point[1]) for point in line)
+        zs.extend([float(level)] * len(line))
+    if not xs:
+        raise PlotDataError("在给定范围内没有找到截面曲线（f=0）")
+    label = layer_label(layer, index)
+    return {
+        "type": "scatter3d",
+        "mode": "lines",
+        "x": xs,
+        "y": ys,
+        "z": zs,
+        "name": label,
+        "line": {
+            "color": _color(layer, index),
+            "width": float(layer.line_width),
+        },
+        "hovertemplate": (
+            f"{label}<br>x = %{{x:.6g}}<br>y = %{{y:.6g}}"
+            "<br>z = %{z:.6g}<extra></extra>"
+        ),
+    }
+
+
 def _trace_for_layer(layer: LayerSpec, index: int) -> dict:
     if layer.kind == "explicit":
         return _trace_explicit(layer, index)
@@ -598,11 +686,18 @@ def build_figure(spec: PlotSpec) -> tuple[dict, list[str]]:
             continue
         try:
             if is_3d:
-                if layer.kind != "surface":
-                    raise PlotDataError("3D 图只能包含曲面图层")
-                trace = _trace_surface(layer, index, showscale=not surface_seen)
-                data.append(trace)
-                surface_seen = True
+                if layer.kind == "surface":
+                    trace = _trace_surface(
+                        layer, index, showscale=not surface_seen
+                    )
+                    data.append(trace)
+                    surface_seen = True
+                elif layer.kind == "scatter3d":
+                    data.append(_trace_scatter3d(layer, index))
+                elif layer.kind == "contour3d":
+                    data.append(_trace_contour3d(layer, index))
+                else:
+                    raise PlotDataError(f"不支持的 3D 图层类型：{layer.kind}")
             else:
                 trace = _trace_for_layer(layer, index)
                 data.append(trace)

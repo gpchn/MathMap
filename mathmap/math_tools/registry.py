@@ -87,22 +87,63 @@ _LAYER_2D = {
 _LAYER_3D = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["surface"]},
-        "expr": {"type": "string", "description": "曲面 z=f(x,y)，只写右侧，如 sin(x)*cos(y)"},
+        "kind": {
+            "type": "string",
+            "enum": [
+                "surface",
+                "scatter3d",
+                "scatter",
+                "points",
+                "contour3d",
+                "contour",
+            ],
+            "description": "surface 曲面 / scatter3d 三维散点 / contour3d 截面曲线",
+        },
+        "expr": {
+            "type": "string",
+            "description": "surface 的 z=f(x,y)；contour3d 的 f(x,y)=0；散点也可用 [x,y,z] 表示单个点",
+        },
         "x_min": {"type": "number"},
         "x_max": {"type": "number"},
         "y_min": {"type": "number"},
         "y_max": {"type": "number"},
+        "z": {
+            "type": "number",
+            "description": "contour3d 的截面高度，默认 0",
+        },
+        "data_x": {
+            "type": "array",
+            "items": {"type": "number"},
+            "description": "散点的 x 坐标数组",
+        },
+        "data_y": {
+            "type": "array",
+            "items": {"type": "number"},
+            "description": "散点的 y 坐标数组",
+        },
+        "data_z": {
+            "type": "array",
+            "items": {"type": "number"},
+            "description": "散点的 z 坐标数组",
+        },
+        "points": {
+            "type": "array",
+            "items": {"type": "array"},
+            "description": "散点列表，每项 [x, y, z]",
+        },
+        "marker_size": {"type": "number", "description": "散点大小，默认 6"},
+        "color": {"type": "string", "description": "颜色，如 #7c3aed 或 red；可省略"},
         "cmap": {
             "type": "string",
             "enum": ["viridis", "plasma", "inferno", "magma", "cividis", "coolwarm", "Spectral"],
-            "description": "颜色映射",
+            "description": "曲面颜色映射",
         },
         "alpha": {"type": "number", "description": "透明度 0.05-1"},
+        "line_width": {"type": "number", "description": "截面曲线线宽，默认 2"},
         "label": {"type": "string"},
         "visible": {"type": "boolean"},
     },
-    "required": ["kind", "expr"],
+    "required": ["kind"],
     "additionalProperties": False,
 }
 
@@ -333,7 +374,7 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "plot3d",
-            "description": "绘制 3D 曲面 z=f(x,y)。mode=new 新建并显示；在同一张图上追加时用 mode=append 并传当前 plot_id。",
+            "description": "绘制 3D 图像：曲面 z=f(x,y)、三维散点、截面曲线。mode=new 新建并显示；在同一张图上叠加时用 mode=append 并传当前 plot_id。",
             "parameters": _obj(
                 {
                     "title": {"type": "string"},

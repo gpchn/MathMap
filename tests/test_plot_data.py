@@ -98,6 +98,62 @@ def test_data_layer():
     assert "marker" in trace
 
 
+def test_scatter3d_layer():
+    layer = LayerSpec(
+        kind="scatter3d",
+        data_x=[0.0, 1.0, 2.0],
+        data_y=[0.0, 1.0, 0.0],
+        data_z=[1.0, 2.0, 3.0],
+        marker_size=8,
+    )
+    figure = _figure(PlotSpec(dimension="3d", layers=[layer]))
+    trace = figure["data"][0]
+    assert trace["type"] == "scatter3d"
+    assert trace["mode"] == "markers"
+    assert trace["z"] == [1.0, 2.0, 3.0]
+    assert trace["marker"]["size"] == 8.0
+
+
+def test_contour3d_layer_at_height():
+    layer = LayerSpec(
+        kind="contour3d",
+        expr="x^2 + y^2 - 1",
+        z_level=2.0,
+        x_min=-2,
+        x_max=2,
+        y_min=-2,
+        y_max=2,
+    )
+    figure = _figure(PlotSpec(dimension="3d", layers=[layer]))
+    trace = figure["data"][0]
+    assert trace["type"] == "scatter3d"
+    assert trace["mode"] == "lines"
+    z_values = {value for value in trace["z"] if value is not None}
+    assert z_values == {2.0}
+
+
+def test_validate_3d_scatter_aliases():
+    from mathmap.math_tools.plotting import validate_layer
+
+    layer = validate_layer(
+        {"kind": "scatter", "expr": "[0, 0, 0]", "label": "顶点"},
+        0,
+        "3d",
+    )
+    assert layer.kind == "scatter3d"
+    assert layer.data_x == [0.0]
+    assert layer.data_y == [0.0]
+    assert layer.data_z == [0.0]
+
+    many = validate_layer(
+        {"kind": "points", "points": [[0, 0, 0], [1, 1, 1]]},
+        0,
+        "3d",
+    )
+    assert many.data_x == [0.0, 1.0]
+    assert many.data_z == [0.0, 1.0]
+
+
 def test_surface_layer_and_own_export_button():
     spec = PlotSpec(dimension="3d", layers=[default_layer("surface")])
     figure = _figure(spec)
