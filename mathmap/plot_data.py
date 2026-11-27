@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 from typing import Any
 
 import numpy as np
@@ -92,7 +93,9 @@ def _real_array(values: Any, shape: tuple[int, ...], what: str) -> np.ndarray:
 def _eval_1d(expr: sp.Expr, var: sp.Symbol, values: np.ndarray) -> np.ndarray:
     func = _lambdify(expr, var)
     try:
-        result = func(values)
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            result = func(values)
     except Exception as exc:  # noqa: BLE001
         raise PlotDataError(f"表达式求值失败：{exc}") from exc
     return _real_array(result, values.shape, "表达式")
@@ -108,7 +111,9 @@ def _eval_grid(
 ) -> np.ndarray:
     func = _lambdify(expr, (x_var, y_var))
     try:
-        result = func(x_grid, y_grid)
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            result = func(x_grid, y_grid)
     except Exception as exc:  # noqa: BLE001
         raise PlotDataError(f"{what}求值失败：{exc}") from exc
     return _real_array(result, x_grid.shape, what)

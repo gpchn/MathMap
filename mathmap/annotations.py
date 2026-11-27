@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 import sympy as sp
@@ -12,6 +13,12 @@ from .math_tools.common import parse_math
 
 
 MAX_POINTS = 24
+
+
+def _safe_call(func, value):
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return func(value)
 
 
 def _sym_roots(expr: sp.Expr, variable: sp.Symbol, lo: float, hi: float) -> list[float]:
@@ -34,8 +41,8 @@ def _sym_roots(expr: sp.Expr, variable: sp.Symbol, lo: float, hi: float) -> list
 
 def _bisect(func, lo: float, hi: float, iterations: int = 70) -> float | None:
     try:
-        y_lo = float(func(lo))
-        y_hi = float(func(hi))
+        y_lo = float(_safe_call(func, lo))
+        y_hi = float(_safe_call(func, hi))
     except Exception:  # noqa: BLE001
         return None
     if not (math.isfinite(y_lo) and math.isfinite(y_hi)) or y_lo * y_hi > 0:
@@ -43,7 +50,7 @@ def _bisect(func, lo: float, hi: float, iterations: int = 70) -> float | None:
     for _ in range(iterations):
         mid = (lo + hi) * 0.5
         try:
-            y_mid = float(func(mid))
+            y_mid = float(_safe_call(func, mid))
         except Exception:  # noqa: BLE001
             return None
         if not math.isfinite(y_mid):
@@ -62,7 +69,7 @@ def _bisect(func, lo: float, hi: float, iterations: int = 70) -> float | None:
 def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float]:
     xs = np.linspace(lo, hi, samples)
     try:
-        ys = np.asarray(func(xs), dtype=float)
+        ys = np.asarray(_safe_call(func, xs), dtype=float)
     except Exception:  # noqa: BLE001
         return []
     if ys.ndim == 0:
@@ -82,7 +89,7 @@ def _numeric_roots(func, lo: float, hi: float, samples: int = 900) -> list[float
         if root is None:
             continue
         try:
-            value = float(func(root))
+            value = float(_safe_call(func, root))
         except Exception:  # noqa: BLE001
             continue
         scale = max(1.0, abs(y1), abs(y2))
@@ -108,7 +115,7 @@ def _function(expr: sp.Expr, variable: sp.Symbol):
 
 def _evaluate(func, x: float) -> float | None:
     try:
-        value = float(func(x))
+        value = float(_safe_call(func, x))
     except Exception:  # noqa: BLE001
         return None
     return value if math.isfinite(value) else None
