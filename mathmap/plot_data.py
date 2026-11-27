@@ -381,16 +381,10 @@ def _layout(spec: PlotSpec, is_3d: bool, has_data: bool) -> dict:
         "plot_bgcolor": "#ffffff",
         "font": {"family": _FONT_FAMILY, "size": 12, "color": "#1f2937"},
         "margin": (
-            {"l": 8, "r": 8, "t": 46, "b": 8}
+            {"l": 8, "r": 8, "t": 12, "b": 8}
             if is_3d
-            else {"l": 58, "r": 26, "t": 46, "b": 48}
+            else {"l": 58, "r": 22, "t": 18, "b": 46}
         ),
-        "title": {
-            "text": spec.title or "函数图像",
-            "x": 0.5,
-            "xanchor": "center",
-            "font": {"size": 14},
-        },
         "showlegend": bool(spec.show_legend and not is_3d and has_data),
         "legend": {
             "orientation": "v",

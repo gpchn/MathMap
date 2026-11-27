@@ -172,15 +172,22 @@ QToolButton#layerToolButton {
 }
 QToolButton#layerToolButton:hover { background: $hover; border-color: $borderStrong; }
 QToolButton#newPlotButton {
-    background: $accent;
-    color: #ffffff;
-    border: 0;
+    background: transparent;
+    color: $accent;
+    border: 1px solid transparent;
     border-radius: 6px;
     font-size: 15px;
     font-weight: 700;
     padding: 1px 8px;
 }
-QToolButton#newPlotButton:hover { background: $accentHover; }
+QToolButton#newPlotButton:hover { background: $accentSoft; border-color: $border; }
+QToolButton#sessionMenuButton {
+    color: $muted;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 0 7px;
+}
+QToolButton#sessionMenuButton:hover { color: $text; background: $hover; border-color: $border; }
 QToolButton#tabCloseButton {
     border: 0;
     border-radius: 4px;

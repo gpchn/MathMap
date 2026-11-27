@@ -95,14 +95,15 @@ class PlotTab(QWidget):
         self.dimension_label = QLabel()
         self.dimension_label.setObjectName("dimensionBadge")
 
-        self.export_png_button = QPushButton("PNG")
-        self.export_png_button.setObjectName("ghostButton")
-        self.export_png_button.setToolTip("导出 PNG 图片")
-        self.export_png_button.clicked.connect(lambda: self.export_image("png"))
-        self.export_svg_button = QPushButton("SVG")
-        self.export_svg_button.setObjectName("ghostButton")
-        self.export_svg_button.setToolTip("导出 SVG 矢量图（仅 2D）")
-        self.export_svg_button.clicked.connect(lambda: self.export_image("svg"))
+        self.export_button = QPushButton("导出")
+        self.export_button.setObjectName("ghostButton")
+        self.export_button.setToolTip("导出当前图表")
+        export_menu = QMenu(self.export_button)
+        self.export_png_action = export_menu.addAction("导出 PNG")
+        self.export_png_action.triggered.connect(lambda: self.export_image("png"))
+        self.export_svg_action = export_menu.addAction("导出 SVG（仅 2D）")
+        self.export_svg_action.triggered.connect(lambda: self.export_image("svg"))
+        self.export_button.setMenu(export_menu)
         self.reset_button = QPushButton("重置视图")
         self.reset_button.setObjectName("ghostButton")
         self.reset_button.clicked.connect(self.reset_view)
@@ -131,8 +132,7 @@ class PlotTab(QWidget):
         header_layout.addWidget(self.dimension_label)
         header_layout.addWidget(view_options)
         header_layout.addWidget(self.reset_button)
-        header_layout.addWidget(self.export_png_button)
-        header_layout.addWidget(self.export_svg_button)
+        header_layout.addWidget(self.export_button)
         root.addWidget(header)
 
         body = QSplitter(Qt.Horizontal)
@@ -245,6 +245,7 @@ class PlotTab(QWidget):
         self.aspect_check.blockSignals(False)
         self.legend_check.setEnabled(spec.dimension != "3d")
         self.aspect_check.setEnabled(spec.dimension != "3d")
+        self.export_svg_action.setEnabled(spec.dimension != "3d")
         self._rebuild_add_menu()
         self._refresh_list(select=0 if spec.layers else -1)
         self.render()
@@ -287,11 +288,12 @@ class PlotTab(QWidget):
         self._update_buttons()
 
     def _update_buttons(self) -> None:
-        has_selection = self.layer_list.currentRow() >= 0
-        self.delete_button.setEnabled(has_selection)
-        self.up_button.setEnabled(has_selection and self.layer_list.currentRow() > 0)
-        self.down_button.setEnabled(
-            has_selection and self.layer_list.currentRow() < len(self.spec.layers) - 1
+        row = self.layer_list.currentRow()
+        has_selection = row >= 0
+        self.delete_button.setVisible(has_selection)
+        self.up_button.setVisible(has_selection and row > 0)
+        self.down_button.setVisible(
+            has_selection and row < len(self.spec.layers) - 1
         )
 
     def _on_layer_selected(self, row: int) -> None:

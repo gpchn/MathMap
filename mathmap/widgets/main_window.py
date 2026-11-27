@@ -16,11 +16,13 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
     QStatusBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -123,23 +125,39 @@ class MainWindow(QMainWindow):
         bar.addWidget(separator)
         bar.addSpacing(10)
 
+        session_label = QLabel("会话")
+        session_label.setObjectName("mutedLabel")
+        bar.addWidget(session_label)
+
         self.session_combo = QComboBox()
         self.session_combo.setObjectName("sessionCombo")
-        self.session_combo.setMinimumWidth(210)
-        self.session_combo.setMaximumWidth(340)
-        self.session_combo.setToolTip("切换会话")
+        self.session_combo.setMinimumWidth(200)
+        self.session_combo.setMaximumWidth(320)
+        self.session_combo.setToolTip("切换会话（切换后对话与图表一起切换）")
         bar.addWidget(self.session_combo)
 
-        self.new_session_button = QPushButton("新建")
+        self.new_session_button = QPushButton("＋")
         self.new_session_button.setObjectName("ghostButton")
+        self.new_session_button.setFixedWidth(30)
         self.new_session_button.setToolTip("新建会话（Ctrl+N）")
-        self.rename_session_button = QPushButton("重命名")
-        self.rename_session_button.setObjectName("ghostButton")
-        self.delete_session_button = QPushButton("删除")
-        self.delete_session_button.setObjectName("dangerGhostButton")
         bar.addWidget(self.new_session_button)
-        bar.addWidget(self.rename_session_button)
-        bar.addWidget(self.delete_session_button)
+
+        self.session_menu = QMenu(self)
+        self.rename_session_action = self.session_menu.addAction(
+            "重命名会话…", self._rename_session
+        )
+        self.delete_session_action = self.session_menu.addAction(
+            "删除会话…", self._delete_session
+        )
+        self.session_menu_button = QToolButton()
+        self.session_menu_button.setObjectName("sessionMenuButton")
+        self.session_menu_button.setText("⋯")
+        self.session_menu_button.setToolTip("更多会话操作")
+        self.session_menu_button.setPopupMode(
+            QToolButton.ToolButtonPopupMode.InstantPopup
+        )
+        self.session_menu_button.setMenu(self.session_menu)
+        bar.addWidget(self.session_menu_button)
 
         bar.addStretch(1)
 
@@ -230,8 +248,6 @@ class MainWindow(QMainWindow):
         self.stop_button.clicked.connect(self._stop_agent)
         self.session_combo.activated.connect(self._on_session_activated)
         self.new_session_button.clicked.connect(self._new_session)
-        self.rename_session_button.clicked.connect(self._rename_session)
-        self.delete_session_button.clicked.connect(self._delete_session)
         self.settings_button.clicked.connect(self._open_settings)
         self.workspace.changed.connect(self._schedule_save)
         self.workspace.current_changed.connect(self._on_current_plot_changed)
@@ -434,8 +450,7 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(running)
         self.session_combo.setEnabled(not running)
         self.new_session_button.setEnabled(not running)
-        self.rename_session_button.setEnabled(not running)
-        self.delete_session_button.setEnabled(not running)
+        self.session_menu_button.setEnabled(not running)
         self.settings_button.setEnabled(not running)
         self.workspace.setEnabled(True)
         if running:
