@@ -128,7 +128,10 @@ window.MathMapPlot = (() => {
       .then((url) => {
         if (bridge && bridge.exportReady) bridge.exportReady('thumb', url);
       })
-      .catch(reportError);
+      .catch(() => {
+        // 缩略图失败不打扰用户；通知 Python 清掉待处理项
+        if (bridge && bridge.exportReady) bridge.exportReady('thumb', '');
+      });
   }
 
   function onWheelZoom(event) {
