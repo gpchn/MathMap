@@ -143,10 +143,7 @@ class PlotWorkspace(QWidget):
                     target.title = spec.title
                 if spec.view:
                     target.view = spec.view
-                target.show_grid = spec.show_grid
-                target.show_legend = spec.show_legend
-                target.aspect = spec.aspect
-                target.annotate = spec.annotate
+                # 追加图层不应重置网格/图例/等比例/标注等已有视图选项
         else:
             self.plots[spec.id] = spec
         self._show(spec.id)

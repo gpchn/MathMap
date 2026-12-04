@@ -25,7 +25,6 @@ class PlotBridge(QObject):
     ready = Signal()
     export_ready = Signal(str, str)
     render_error = Signal(str)
-    view_changed = Signal(str)
 
     @Slot()
     def notifyReady(self) -> None:  # noqa: N802 - QWebChannel 方法名
@@ -38,10 +37,6 @@ class PlotBridge(QObject):
     @Slot(str)
     def reportError(self, message: str) -> None:  # noqa: N802
         self.render_error.emit(message)
-
-    @Slot(str)
-    def viewChanged(self, payload: str) -> None:  # noqa: N802
-        self.view_changed.emit(payload)
 
 
 class PlotWebView(QWebEngineView):
@@ -88,6 +83,7 @@ class PlotWebView(QWebEngineView):
         if not ok:
             self.render_error.emit("绘图页面加载失败")
             return
+        self._ready = False
         self._ready_checks = 0
         QTimer.singleShot(0, self._poll_ready)
 

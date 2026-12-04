@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..colors import is_color_like
 from ..config import DATA_DIR, ensure_dirs
 from ..plotspec import (
     KIND_NAMES,
@@ -41,8 +42,11 @@ from .plot_canvas import PlotWidget
 
 
 def _color_icon(color: str) -> QIcon:
+    fill = QColor(color) if color and is_color_like(color) else QColor("#9ca3af")
+    if not fill.isValid():
+        fill = QColor("#9ca3af")
     pixmap = QPixmap(14, 14)
-    pixmap.fill(QColor(color if color else "#9ca3af"))
+    pixmap.fill(fill)
     return QIcon(pixmap)
 
 
@@ -92,7 +96,7 @@ class PlotTab(QWidget):
 
         self.title_edit = QLineEdit(self.spec.title)
         self.title_edit.setObjectName("plotTitle")
-        self.title_edit.setToolTip("图表标题，也可用于重命名标签页")
+        self.title_edit.setToolTip("图表标题")
         self.title_edit.setMinimumWidth(120)
         self.title_edit.editingFinished.connect(self._on_title_edited)
 
@@ -271,7 +275,11 @@ class PlotTab(QWidget):
         self._updating_list = True
         self.layer_list.clear()
         for index, layer in enumerate(self.spec.layers):
-            color = layer.color or PLOT_COLORS[index % len(PLOT_COLORS)]
+            color = (
+                layer.color
+                if layer.color and is_color_like(layer.color)
+                else PLOT_COLORS[index % len(PLOT_COLORS)]
+            )
             item = QListWidgetItem(_color_icon(color), layer_label(layer, index))
             item.setFlags(
                 Qt.ItemFlag.ItemIsEnabled
@@ -406,6 +414,8 @@ class PlotTab(QWidget):
             and self._thumb_signatures.get(plot_id) == signature
         ):
             return
+        if any(queued == (plot_id, signature) for queued in self._thumb_queue):
+            return
         self._thumb_queue.append((plot_id, signature))
         self.plot_widget.thumbnail()
 
@@ -447,6 +457,7 @@ class PlotTab(QWidget):
 
     def _on_render_error(self, message: str) -> None:
         self._thumb_queue.clear()
+        self._pending_export = None
         self._set_status("⚠ " + message, True)
 
     # ---------------------------------------------------------------- export
@@ -468,6 +479,7 @@ class PlotTab(QWidget):
             path += f".{fmt}"
         self._pending_export = (fmt, path)
         self.plot_widget.export_image(fmt)
+        # export_ready 在异步回调里完成写入
 
     def _on_export_ready(self, fmt: str, data_url: str) -> None:
         pending = self._pending_export
