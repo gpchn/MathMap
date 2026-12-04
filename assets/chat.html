@@ -41,7 +41,7 @@ body {
 #messages {
   max-width: 920px;
   margin: 0 auto;
-  padding: 22px 26px 14px;
+  padding: 22px 26px 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -307,7 +307,7 @@ body {
 }
 .example:hover { border-color: var(--accent); transform: translateY(-1px); }
 @media (max-width: 700px) {
-  #messages { padding: 18px 16px 12px; }
+  #messages { padding: 18px 16px 0; }
   .examples { grid-template-columns: 1fr; }
   .tool-card, .error-card { margin-left: 0; }
 }
@@ -355,6 +355,7 @@ window.MathMap = (() => {
   let thinkingEl = null;
   let autoStick = true;
   let lastAutoScroll = 0;
+  let scrollRaf = 0;
   let counter = 0;
 
   marked.setOptions({ gfm: true, breaks: true });
@@ -446,6 +447,7 @@ window.MathMap = (() => {
         return;
       }
       image.addEventListener('error', () => replaceWithImageFallback(image));
+      image.addEventListener('load', () => scrollToBottom(false));
       window.setTimeout(() => {
         if (image.isConnected && image.naturalWidth === 0) {
           replaceWithImageFallback(image);
@@ -469,11 +471,35 @@ window.MathMap = (() => {
     autoStick = nearBottom();
   });
 
+  function stickNow() {
+    lastAutoScroll = Date.now();
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+  }
+
+  /* 内容长高（流式文本、KaTeX、图片、工具卡）或可视高度变化后，
+     如果用户没离开底部，重新滚到真正底部，不留空白/不被挡住。 */
   function scrollToBottom(force) {
     if (force) autoStick = true;
     if (!autoStick) return;
-    lastAutoScroll = Date.now();
-    scrollEl.scrollTop = scrollEl.scrollHeight;
+    if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
+    scrollRaf = window.requestAnimationFrame(() => {
+      scrollRaf = 0;
+      stickNow();
+      window.requestAnimationFrame(stickNow);
+    });
+  }
+
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+      if (autoStick) scrollToBottom(false);
+    });
+    observer.observe(messagesEl);
+  }
+  window.addEventListener('resize', () => {
+    if (autoStick) scrollToBottom(false);
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => scrollToBottom(false)).catch(() => {});
   }
 
   function updateEmpty() {
@@ -665,6 +691,7 @@ window.MathMap = (() => {
       imageWrap.classList.add('empty');
       imageWrap.textContent = '∑';
     });
+    image.addEventListener('load', () => scrollToBottom(false));
     if (entry.thumb) {
       image.src = entry.thumb;
     } else {
