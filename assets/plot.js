@@ -12,6 +12,7 @@ window.MathMapPlot = (() => {
   let wheelTimer = 0;
   let wheelZoom = null;
   let wheelZoomTimer = 0;
+  let zoomBusy = false;
   gd.addEventListener('mousedown', () => { interacting = true; });
   gd.addEventListener('wheel', onWheelZoom, { passive: false });
   window.addEventListener('mouseup', () => { interacting = false; });
@@ -134,15 +135,23 @@ window.MathMapPlot = (() => {
       });
   }
 
+  function markInteracting() {
+    interacting = true;
+    gd.classList.add('zooming');
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      interacting = false;
+      gd.classList.remove('zooming');
+    }, 400);
+  }
+
   function onWheelZoom(event) {
     if (!current) return;
     const full = gd._fullLayout;
     if (!full) return;
     if (full.scene) {
       // 3D 用 Plotly 自带的滚轮缩放，只标记交互状态
-      interacting = true;
-      clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(() => { interacting = false; }, 400);
+      markInteracting();
       return;
     }
     const xa = full.xaxis;
@@ -172,25 +181,28 @@ window.MathMapPlot = (() => {
     wheelZoom.cy = cy;
     wheelZoom.factor *= step;
 
-    interacting = true;
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => { interacting = false; }, 400);
+    markInteracting();
 
     if (!wheelZoomTimer) {
-      wheelZoomTimer = setTimeout(flushWheelZoom, 60);
+      wheelZoomTimer = window.requestAnimationFrame(flushWheelZoom);
     }
   }
 
   function flushWheelZoom() {
     wheelZoomTimer = 0;
+    if (!wheelZoom || !current) return;
+    if (zoomBusy) {
+      wheelZoomTimer = window.requestAnimationFrame(flushWheelZoom);
+      return;
+    }
     const zoom = wheelZoom;
     wheelZoom = null;
-    if (!zoom || !current) return;
     const full = gd._fullLayout;
     if (!full || !full.xaxis || !full.yaxis) return;
     const factor = Math.min(Math.max(zoom.factor, 0.25), 4);
     const [x0, x1] = full.xaxis.range;
     const [y0, y1] = full.yaxis.range;
+    zoomBusy = true;
     Plotly.relayout(gd, {
       'xaxis.range': [
         zoom.cx + (x0 - zoom.cx) * factor,
@@ -200,7 +212,14 @@ window.MathMapPlot = (() => {
         zoom.cy + (y0 - zoom.cy) * factor,
         zoom.cy + (y1 - zoom.cy) * factor
       ]
-    }).catch(reportError);
+    })
+      .catch(reportError)
+      .finally(() => {
+        zoomBusy = false;
+        if (wheelZoom && !wheelZoomTimer) {
+          wheelZoomTimer = window.requestAnimationFrame(flushWheelZoom);
+        }
+      });
   }
 
   function resize() {

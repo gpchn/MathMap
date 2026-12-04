@@ -560,7 +560,7 @@ def _layout(
             "showbackground": True,
             "backgroundcolor": "rgba(250,245,255,0.7)",
             "showspikes": False,
-            "automargin": True,
+            "automargin": False,
         }
         scene: dict[str, Any] = {
             "xaxis": {**scene_axis, "title": {"text": "x"}},
@@ -598,7 +598,7 @@ def _layout(
         "linecolor": "#e7e0fb",
         "ticks": "outside",
         "tickcolor": "#e7e0fb",
-        "automargin": True,
+        "automargin": False,
     }
     xaxis = {**axis_base, "title": {"text": "x"}}
     yaxis = {**axis_base, "title": {"text": "y"}}
